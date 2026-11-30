@@ -281,6 +281,9 @@ cdef extern from "proj.h" nogil:
                                            double *out_longitude,
                                            double *out_unit_conv_factor,
                                            const char **out_unit_name)
+    PJ *proj_datum_ensemble_get_member(PJ_CONTEXT *ctx,
+                                       const PJ *datum_ensemble,
+                                       int member_index)
     PJ *proj_crs_get_sub_crs(PJ_CONTEXT *ctx, const PJ *crs, int index)
     PJ *proj_get_source_crs(PJ_CONTEXT *ctx, const PJ *obj)
     PJ *proj_get_target_crs(PJ_CONTEXT *ctx, const PJ *obj)

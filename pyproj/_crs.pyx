@@ -1627,10 +1627,15 @@ cdef class Datum(_CRSParts):
         if self._ellipsoid is not None:
             return None if self._ellipsoid is False else self._ellipsoid
         cdef PJ_CONTEXT* context = pyproj_context_create()
+        cdef PJ* member_pj = NULL
+        if proj_get_type(self.projobj) == PJ_TYPE_DATUM_ENSEMBLE:
+            # the members of a datum ensemble share the ellipsoid
+            member_pj = proj_datum_ensemble_get_member(context, self.projobj, 0)
         cdef PJ* ellipsoid_pj = proj_get_ellipsoid(
             context,
-            self.projobj,
+            self.projobj if member_pj == NULL else member_pj,
         )
+        proj_destroy(member_pj)
         _clear_proj_error()
         if ellipsoid_pj == NULL:
             self._ellipsoid = False
@@ -1649,10 +1654,15 @@ cdef class Datum(_CRSParts):
         if self._prime_meridian is not None:
             return None if self._prime_meridian is False else self._prime_meridian
         cdef PJ_CONTEXT* context = pyproj_context_create()
+        cdef PJ* member_pj = NULL
+        if proj_get_type(self.projobj) == PJ_TYPE_DATUM_ENSEMBLE:
+            # the members of a datum ensemble share the prime meridian
+            member_pj = proj_datum_ensemble_get_member(context, self.projobj, 0)
         cdef PJ* prime_meridian_pj = proj_get_prime_meridian(
             context,
-            self.projobj,
+            self.projobj if member_pj == NULL else member_pj,
         )
+        proj_destroy(member_pj)
         _clear_proj_error()
         if prime_meridian_pj == NULL:
             self._prime_meridian = False
