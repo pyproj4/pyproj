@@ -781,6 +781,24 @@ def test_datum__from_authority():
     assert dt.name == "World Geodetic System 1984 ensemble"
 
 
+def test_datum__ensemble__ellipsoid_prime_meridian():
+    # https://github.com/pyproj4/pyproj/issues/1681
+    crs = CRS.from_epsg(4258)
+    datum = crs.datum
+    assert datum.type_name == "Datum Ensemble"
+    assert datum.ellipsoid.name == "GRS 1980"
+    assert datum.ellipsoid == crs.ellipsoid
+    assert datum.prime_meridian.name == "Greenwich"
+    assert datum.prime_meridian == crs.prime_meridian
+
+
+def test_datum__vertical_ensemble__ellipsoid_prime_meridian():
+    datum = Datum.from_name("British Isles height ensemble")
+    assert datum.type_name == "Datum Ensemble"
+    assert datum.ellipsoid is None
+    assert datum.prime_meridian is None
+
+
 def test_datum__from_epsg__invalid():
     with pytest.raises(CRSError, match="Invalid authority"):
         Datum.from_epsg(1)
