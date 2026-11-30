@@ -180,6 +180,13 @@ def test_vertical_crs(tmp_path):
     assert_can_pickle(vc, tmp_path)
 
 
+def test_vertical_crs__datum_ensemble():
+    vc = VerticalCRS(name="BI height", datum="British Isles height ensemble")
+    assert vc.type_name == "Vertical CRS"
+    assert vc.datum.type_name == "Datum Ensemble"
+    assert vc.datum.name == "British Isles height ensemble"
+
+
 def test_vertical_crs__from_methods():
     assert_maker_inheritance_valid(VerticalCRS.from_epsg(5703), VerticalCRS)
     assert_maker_inheritance_valid(VerticalCRS.from_string("EPSG:5703"), VerticalCRS)
