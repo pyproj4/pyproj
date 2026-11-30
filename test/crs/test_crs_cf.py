@@ -1039,6 +1039,14 @@ def test_export_compound_crs():
     ]
 
 
+def test_export_compound_crs__vertical_datum_ensemble():
+    cf_dict = CRS("EPSG:27700+9451").to_cf()
+    assert cf_dict.pop("crs_wkt").startswith("COMPOUNDCRS[")
+    assert cf_dict["geopotential_datum_name"] == "British Isles height ensemble"
+    vertical_crs = CRS.from_cf(cf_dict).sub_crs_list[1]
+    assert vertical_crs.datum.name == "British Isles height ensemble"
+
+
 def test_geoid_model_name():
     wkt = (
         'COMPOUNDCRS["NAD83 / Pennsylvania South + NAVD88 height",\n'

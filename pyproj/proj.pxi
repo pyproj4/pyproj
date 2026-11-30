@@ -239,6 +239,7 @@ cdef extern from "proj.h" nogil:
     int proj_is_crs(const PJ *obj)
     int proj_is_derived_crs(PJ_CONTEXT *ctx, const PJ* crs)
     PJ *proj_crs_get_datum(PJ_CONTEXT *ctx, const PJ *crs)
+    PJ *proj_crs_get_datum_ensemble(PJ_CONTEXT *ctx, const PJ *crs)
     PJ *proj_crs_get_horizontal_datum(PJ_CONTEXT *ctx, const PJ *crs)
 
     ctypedef enum PJ_COORDINATE_SYSTEM_TYPE:

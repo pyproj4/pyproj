@@ -439,6 +439,21 @@ def test_datum_horizontal():
         assert crs_5972.datum == crs_25832.datum
 
 
+def test_datum_vertical_ensemble():
+    # https://github.com/pyproj4/pyproj/issues/1679
+    datum = CRS.from_epsg(9451).datum
+    assert datum.type_name == "Datum Ensemble"
+    assert datum.name == "British Isles height ensemble"
+    assert datum == Datum.from_epsg(1288)
+
+
+def test_datum_vertical_ensemble__compound():
+    horizontal_crs, vertical_crs = CRS("EPSG:27700+9451").sub_crs_list
+    assert horizontal_crs.datum.name == "Ordnance Survey of Great Britain 1936"
+    assert vertical_crs.datum.type_name == "Datum Ensemble"
+    assert vertical_crs.datum.name == "British Isles height ensemble"
+
+
 def test_datum_unknown():
     crs = CRS(
         "+proj=omerc +lat_0=-36.10360962430914 "
