@@ -116,8 +116,11 @@ You can write examples in the documentation if they are simple concepts to demon
 your feature is more complex, consider adding to the examples or tutorials for pyproj.
 
 You can build the documentation locally to see how your changes will look.
+The documentation build imports pyproj's compiled extensions and reads the version from the installed package metadata.
+* Install pyproj from this checkout with ``python -m pip install -e .``.
 * Install docs requirements: ``make install-docs``
-* Build the docs: ``make docs``
+* Build the HTML docs: ``make docs``
+* Build the CLI man page with ``make docs-man``.
 * Or, to build and open in a browser: ``make docs-browser``
 
 **On Windows:** Use ``make -C docs html`` instead of ``make docs``. Also ensure you have installed the documentation requirements with ``pip install --group docs`` before building.
