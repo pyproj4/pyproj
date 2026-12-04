@@ -136,6 +136,8 @@ cdef void set_context_data_dir(PJ_CONTEXT* context) except *:
     cdef const char* c_database_path = b_database_path
     if not proj_context_set_database_path(context, c_database_path, NULL, NULL):
         warnings.warn("pyproj unable to set PROJ database path.")
+    else:
+        _keep_database_open(b_database_path)
     cdef int dir_list_len = len(data_dir_list)
     cdef const char **c_data_dir = <const char **>malloc(
         (dir_list_len + 1) * sizeof(const char*)
@@ -182,6 +184,28 @@ cdef class ContextManager:
         cdef ContextManager context_manager = ContextManager()
         context_manager.context = context
         return context_manager
+
+
+# Contexts that keep each database open for the life of the process
+# see: https://github.com/pyproj4/pyproj/issues/1642
+cdef dict _DATABASE_CONTEXTS = {}
+
+
+cdef void _keep_database_open(bytes b_database_path) except *:
+    """
+    PROJ caches the database handles of all contexts and, in a forked child,
+    clears that cache. If no context uses a handle anymore, clearing the cache
+    closes the database in the child, which crashes on macOS. Keeping one
+    context per database path alive means the child never closes it.
+    """
+    if b_database_path in _DATABASE_CONTEXTS:
+        return
+    cdef PJ_CONTEXT* context = proj_context_create()
+    proj_log_func(context, NULL, pyproj_log_function)
+    if not proj_context_set_database_path(context, b_database_path, NULL, NULL):
+        proj_context_destroy(context)
+        return
+    _DATABASE_CONTEXTS[b_database_path] = ContextManager.create(context)
 
 
 class ContextManagerLocal(threading.local):

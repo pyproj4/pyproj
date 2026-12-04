@@ -1,5 +1,7 @@
 import logging
 import os
+import subprocess
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -255,3 +257,21 @@ def test_proj_debug_logging__error(capsys):
         else:
             assert captured.err == ""
             assert captured.out == ""
+
+
+def test_fork_after_context_thread_exits():
+    # https://github.com/pyproj4/pyproj/issues/1642
+    # Each run uses a fresh process so pyproj is first imported on the thread.
+    # The crash in the forked child does not happen on every run,
+    # so the script runs several times.
+    code = (
+        "import subprocess, sys, threading\n"
+        "def use_proj():\n"
+        "    import pyproj\n"
+        "thread = threading.Thread(target=use_proj)\n"
+        "thread.start()\n"
+        "thread.join()\n"
+        "subprocess.run([sys.executable, '-c', 'pass'], check=True)\n"
+    )
+    for _ in range(30):
+        subprocess.run([sys.executable, "-c", code], check=True)
