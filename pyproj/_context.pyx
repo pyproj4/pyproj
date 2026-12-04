@@ -15,7 +15,7 @@ _LOGGER = logging.getLogger("pyproj")
 _LOGGER.addHandler(logging.NullHandler())
 # static user data directory to prevent core dumping
 # see: https://github.com/pyproj4/pyproj/issues/678
-cdef const char* _USER_DATA_DIR = proj_context_get_user_writable_directory(NULL, False)
+cdef bytes _USER_DATA_DIR = proj_context_get_user_writable_directory(NULL, False)
 # Store the message from any internal PROJ errors
 cdef str _INTERNAL_PROJ_ERROR = None
 # global variables

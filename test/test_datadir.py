@@ -1,5 +1,7 @@
 import logging
 import os
+import subprocess
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -255,3 +257,18 @@ def test_proj_debug_logging__error(capsys):
         else:
             assert captured.err == ""
             assert captured.out == ""
+
+
+def test_user_data_dir__new_thread(tmp_path):
+    # Each run uses a fresh process so pyproj is first imported on the thread.
+    # The crash in the forked child does not happen on every run,
+    # so the script runs several times.
+    for _ in range(30):
+        subprocess.run(
+            [sys.executable, Path(__file__).parent / "data_dir_new_thread.py"],
+            check=True,
+            env={
+                **os.environ,
+                "PROJ_USER_WRITABLE_DIRECTORY": str(tmp_path),
+            },
+        )
