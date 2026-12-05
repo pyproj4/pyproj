@@ -22,7 +22,7 @@ from typing import Any, Literal, overload
 
 from pyproj import CRS
 from pyproj._compat import cstrencode
-from pyproj._context import _clear_proj_error
+from pyproj._context import _clear_proj_error, _set_context_data_dir
 from pyproj._crs import AreaOfUse, CoordinateOperation
 from pyproj._transformer import (  # noqa: F401 pylint: disable=unused-import
     AreaOfInterest,
@@ -389,23 +389,30 @@ class TransformerGroup(_TransformerGroup):
         """
         if directory is None:
             directory = get_user_data_dir(True)
-        # pylint: disable=not-an-iterable
-        for unavailable_operation in self.unavailable_operations:
-            for grid in unavailable_operation.grids:
-                if (
-                    not grid.available
-                    and grid.url.endswith(grid.short_name)
-                    and grid.direct_download
-                    and (grid.open_license or not open_license)
-                ):
-                    _download_resource_file(
-                        file_url=grid.url,
-                        short_name=grid.short_name,
-                        directory=directory,
-                        verbose=verbose,
-                    )
-                elif not grid.available and verbose:
-                    warnings.warn(f"Skipped: {grid}")
+        downloaded = False
+        try:
+            # pylint: disable=not-an-iterable
+            for unavailable_operation in self.unavailable_operations:
+                for grid in unavailable_operation.grids:
+                    if (
+                        not grid.available
+                        and grid.url.endswith(grid.short_name)
+                        and grid.direct_download
+                        and (grid.open_license or not open_license)
+                    ):
+                        _download_resource_file(
+                            file_url=grid.url,
+                            short_name=grid.short_name,
+                            directory=directory,
+                            verbose=verbose,
+                        )
+                        downloaded = True
+                    elif not grid.available and verbose:
+                        warnings.warn(f"Skipped: {grid}")
+        finally:
+            if downloaded:
+                # Drop cached grid lookup misses in this thread after installing files.
+                _set_context_data_dir()
 
     def __repr__(self) -> str:
         return (

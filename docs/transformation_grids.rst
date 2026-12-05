@@ -122,14 +122,5 @@ What grids to download?
 
   .. note::
 
-     If a transformation still skips a grid downloaded in the current
-     Python session, PROJ may have cached the earlier missing-grid lookup.
-     Refresh the current context's data directory, then create a new
-     transformer or transformer group.
-
-     .. code-block:: python
-
-        from pyproj.datadir import get_data_dir, set_data_dir
-
-        set_data_dir(get_data_dir())
-        tg = TransformerGroup(4326, 2964)
+     After downloading, create a new transformer or transformer group to use
+     the grids. The grid lookup cache is refreshed for the calling thread.
