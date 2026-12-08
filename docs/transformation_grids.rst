@@ -119,3 +119,8 @@ What grids to download?
     >>> tg.download_grids(verbose=True)  # pyproj 3+
     Downloading: https://cdn.proj.org/us_noaa_alaska.tif
     Downloading: https://cdn.proj.org/ca_nrc_ntv2_0.tif
+
+  .. note::
+
+     After downloading, create a new transformer or transformer group to use
+     the grids. The grid lookup cache is refreshed for the calling thread.

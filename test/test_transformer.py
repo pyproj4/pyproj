@@ -6,6 +6,7 @@ from functools import partial
 from glob import glob
 from itertools import permutations
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import call, patch
 
 import numpy
@@ -1280,6 +1281,46 @@ def test_transformer_group__download_grids(get_user_data_dir_mock, tmp_path, cap
             trans_group.download_grids()
             get_user_data_dir_mock.assert_called_with(True)
             download_mock.assert_not_called()
+
+
+@pytest.mark.parametrize("second_download_fails", [False, True])
+def test_transformer_group__refresh_context_after_download(
+    monkeypatch, tmp_path, second_download_fails
+):
+    grid = SimpleNamespace(
+        available=False,
+        url="https://example.invalid/grid.tif",
+        short_name="grid.tif",
+        direct_download=True,
+        open_license=True,
+    )
+    group = SimpleNamespace(
+        unavailable_operations=[SimpleNamespace(grids=[grid, grid])]
+    )
+    calls = []
+
+    def download(**kwargs):
+        if calls and second_download_fails:
+            raise OSError("download failed")
+        calls.append(kwargs["short_name"])
+
+    monkeypatch.setattr("pyproj.transformer._download_resource_file", download)
+    monkeypatch.setattr(
+        "pyproj.transformer._set_context_data_dir", lambda: calls.append("refresh")
+    )
+
+    if second_download_fails:
+        with pytest.raises(OSError, match="download failed"):
+            TransformerGroup.download_grids(group, directory=tmp_path)
+        assert calls == ["grid.tif", "refresh"]
+    else:
+        TransformerGroup.download_grids(group, directory=tmp_path)
+        assert calls == ["grid.tif", "grid.tif", "refresh"]
+
+    calls.clear()
+    group.unavailable_operations.clear()
+    TransformerGroup.download_grids(group, directory=tmp_path)
+    assert calls == []
 
 
 @pytest.mark.grid
