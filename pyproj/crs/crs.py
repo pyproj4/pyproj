@@ -38,6 +38,7 @@ from pyproj.crs.coordinate_system import Cartesian2DCS, Ellipsoidal2DCS, Vertica
 from pyproj.enums import ProjVersion, WktVersion
 from pyproj.exceptions import CRSError
 from pyproj.geod import Geod
+from pyproj.utils import is_null
 
 _RE_PROJ_PARAM = re.compile(
     r"""
@@ -803,7 +804,7 @@ class CRS:
 
         # build geographic CRS
         try:
-            geographic_conversion_method: None | Callable = (
+            geographic_conversion_method: Callable | None = (
                 _GEOGRAPHIC_GRID_MAPPING_NAME_MAP[grid_mapping_name]
             )
         except KeyError:
@@ -1812,9 +1813,38 @@ class CustomConstructorCRS(CRS):
         return CRS(self._crs.to_2d(name=name))
 
 
+def _add_area_of_use_to_json(
+    crs_json: dict[str, Any],
+    area_of_use: AreaOfUse | None,
+) -> None:
+    """
+    Add optional area of use metadata (bbox and area name) to a PROJ JSON dict.
+    """
+    if area_of_use is None:
+        return
+    if not isinstance(area_of_use, AreaOfUse):
+        raise CRSError("Area of use must be of the type pyproj.aoi.AreaOfUse.")
+    if (
+        is_null(area_of_use.west)
+        or is_null(area_of_use.south)
+        or is_null(area_of_use.east)
+        or is_null(area_of_use.north)
+    ):
+        raise ValueError("NaN or None values are not allowed in area_of_use.")
+    crs_json["bbox"] = {
+        "south_latitude": area_of_use.south,
+        "west_longitude": area_of_use.west,
+        "north_latitude": area_of_use.north,
+        "east_longitude": area_of_use.east,
+    }
+    if area_of_use.name:
+        crs_json["area"] = area_of_use.name
+
+
 class GeographicCRS(CustomConstructorCRS):
     """
     .. versionadded:: 2.5.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Geographic CRS
     """
@@ -1826,6 +1856,7 @@ class GeographicCRS(CustomConstructorCRS):
         name: str = "undefined",
         datum: Any = "urn:ogc:def:ensemble:EPSG::6326",
         ellipsoidal_cs: Any | None = None,
+        area_of_use: AreaOfUse | None = None,
     ) -> None:
         """
         Parameters
@@ -1839,9 +1870,11 @@ class GeographicCRS(CustomConstructorCRS):
             Input to create an Ellipsoidal Coordinate System.
             Anything accepted by :meth:`pyproj.crs.CoordinateSystem.from_user_input`
             or an Ellipsoidal Coordinate System created from :ref:`coordinate_system`.
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
         datum = Datum.from_user_input(datum).to_json_dict()
-        geographic_crs_json = {
+        geographic_crs_json: dict[str, Any] = {
             "$schema": "https://proj.org/schemas/v0.2/projjson.schema.json",
             "type": "GeographicCRS",
             "name": name,
@@ -1853,12 +1886,14 @@ class GeographicCRS(CustomConstructorCRS):
             geographic_crs_json["datum_ensemble"] = datum
         else:
             geographic_crs_json["datum"] = datum
+        _add_area_of_use_to_json(geographic_crs_json, area_of_use)
         super().__init__(geographic_crs_json)
 
 
 class DerivedGeographicCRS(CustomConstructorCRS):
     """
     .. versionadded:: 2.5.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Derived Geographic CRS
     """
@@ -1875,6 +1910,7 @@ class DerivedGeographicCRS(CustomConstructorCRS):
         conversion: Any,
         ellipsoidal_cs: Any | None = None,
         name: str = "undefined",
+        area_of_use: AreaOfUse | None = None,
     ) -> None:
         """
         Parameters
@@ -1891,8 +1927,10 @@ class DerivedGeographicCRS(CustomConstructorCRS):
             or an Ellipsoidal Coordinate System created from :ref:`coordinate_system`.
         name: str, default="undefined"
             Name of the CRS.
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
-        derived_geographic_crs_json = {
+        derived_geographic_crs_json: dict[str, Any] = {
             "$schema": "https://proj.org/schemas/v0.2/projjson.schema.json",
             "type": "DerivedGeographicCRS",
             "name": name,
@@ -1904,12 +1942,14 @@ class DerivedGeographicCRS(CustomConstructorCRS):
                 ellipsoidal_cs or Ellipsoidal2DCS()
             ).to_json_dict(),
         }
+        _add_area_of_use_to_json(derived_geographic_crs_json, area_of_use)
         super().__init__(derived_geographic_crs_json)
 
 
 class GeocentricCRS(CustomConstructorCRS):
     """
     .. versionadded:: 3.2.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Geocentric CRS
     """
@@ -1920,6 +1960,7 @@ class GeocentricCRS(CustomConstructorCRS):
         self,
         name: str = "undefined",
         datum: Any = "urn:ogc:def:datum:EPSG::6326",
+        area_of_use: AreaOfUse | None = None,
     ) -> None:
         """
         Parameters
@@ -1929,8 +1970,10 @@ class GeocentricCRS(CustomConstructorCRS):
         datum: Any, default="urn:ogc:def:datum:EPSG::6326"
             Anything accepted by :meth:`pyproj.crs.Datum.from_user_input` or
             a :class:`pyproj.crs.datum.CustomDatum`.
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
-        geocentric_crs_json = {
+        geocentric_crs_json: dict[str, Any] = {
             "$schema": ("https://proj.org/schemas/v0.2/projjson.schema.json"),
             "type": "GeodeticCRS",
             "name": name,
@@ -1959,12 +2002,14 @@ class GeocentricCRS(CustomConstructorCRS):
                 ],
             },
         }
+        _add_area_of_use_to_json(geocentric_crs_json, area_of_use)
         super().__init__(geocentric_crs_json)
 
 
 class ProjectedCRS(CustomConstructorCRS):
     """
     .. versionadded:: 2.5.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Projected CRS.
     """
@@ -1977,6 +2022,7 @@ class ProjectedCRS(CustomConstructorCRS):
         name: str = "undefined",
         cartesian_cs: Any | None = None,
         geodetic_crs: Any | None = None,
+        area_of_use: AreaOfUse | None = None,
     ) -> None:
         """
         Parameters
@@ -1993,8 +2039,10 @@ class ProjectedCRS(CustomConstructorCRS):
         geodetic_crs: Any, optional
             Input to create the Geodetic CRS, a :class:`GeographicCRS` or
             anything accepted by :meth:`pyproj.crs.CRS.from_user_input`.
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
-        proj_crs_json = {
+        proj_crs_json: dict[str, Any] = {
             "$schema": "https://proj.org/schemas/v0.2/projjson.schema.json",
             "type": "ProjectedCRS",
             "name": name,
@@ -2008,12 +2056,14 @@ class ProjectedCRS(CustomConstructorCRS):
                 cartesian_cs or Cartesian2DCS()
             ).to_json_dict(),
         }
+        _add_area_of_use_to_json(proj_crs_json, area_of_use)
         super().__init__(proj_crs_json)
 
 
 class VerticalCRS(CustomConstructorCRS):
     """
     .. versionadded:: 2.5.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Vertical CRS.
 
@@ -2029,6 +2079,7 @@ class VerticalCRS(CustomConstructorCRS):
         datum: Any,
         vertical_cs: Any | None = None,
         geoid_model: str | None = None,
+        area_of_use: AreaOfUse | None = None,
     ) -> None:
         """
         Parameters
@@ -2043,8 +2094,10 @@ class VerticalCRS(CustomConstructorCRS):
             or :class:`pyproj.crs.coordinate_system.VerticalCS`
         geoid_model: str, optional
             The name of the GEOID Model (e.g. GEOID12B).
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
-        vert_crs_json = {
+        vert_crs_json: dict[str, Any] = {
             "$schema": "https://proj.org/schemas/v0.2/projjson.schema.json",
             "type": "VerticalCRS",
             "name": name,
@@ -2055,6 +2108,7 @@ class VerticalCRS(CustomConstructorCRS):
         }
         if geoid_model is not None:
             vert_crs_json["geoid_model"] = {"name": geoid_model}
+        _add_area_of_use_to_json(vert_crs_json, area_of_use)
 
         super().__init__(vert_crs_json)
 
@@ -2062,13 +2116,19 @@ class VerticalCRS(CustomConstructorCRS):
 class CompoundCRS(CustomConstructorCRS):
     """
     .. versionadded:: 2.5.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Compound CRS.
     """
 
     _expected_types = ("Compound CRS",)
 
-    def __init__(self, name: str, components: list[Any]) -> None:
+    def __init__(
+        self,
+        name: str,
+        components: list[Any],
+        area_of_use: AreaOfUse | None = None,
+    ) -> None:
         """
         Parameters
         ----------
@@ -2077,8 +2137,10 @@ class CompoundCRS(CustomConstructorCRS):
         components: list[Any], optional
             List of CRS to create a Compound Coordinate System.
             List of anything accepted by :meth:`pyproj.crs.CRS.from_user_input`
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
-        compound_crs_json = {
+        compound_crs_json: dict[str, Any] = {
             "$schema": "https://proj.org/schemas/v0.2/projjson.schema.json",
             "type": "CompoundCRS",
             "name": name,
@@ -2087,6 +2149,7 @@ class CompoundCRS(CustomConstructorCRS):
                 for component in components
             ],
         }
+        _add_area_of_use_to_json(compound_crs_json, area_of_use)
 
         super().__init__(compound_crs_json)
 
@@ -2094,13 +2157,20 @@ class CompoundCRS(CustomConstructorCRS):
 class BoundCRS(CustomConstructorCRS):
     """
     .. versionadded:: 2.5.0
+    .. versionadded:: 3.9.0 area_of_use
 
     This class is for building a Bound CRS.
     """
 
     _expected_types = ("Bound CRS",)
 
-    def __init__(self, source_crs: Any, target_crs: Any, transformation: Any) -> None:
+    def __init__(
+        self,
+        source_crs: Any,
+        target_crs: Any,
+        transformation: Any,
+        area_of_use: AreaOfUse | None = None,
+    ) -> None:
         """
         Parameters
         ----------
@@ -2110,8 +2180,10 @@ class BoundCRS(CustomConstructorCRS):
             Input to create the target CRS.
         transformation: Any
             Input to create the transformation.
+        area_of_use: :class:`pyproj.aoi.AreaOfUse`, optional
+            Area of use for the CRS.
         """
-        bound_crs_json = {
+        bound_crs_json: dict[str, Any] = {
             "$schema": "https://proj.org/schemas/v0.2/projjson.schema.json",
             "type": "BoundCRS",
             "source_crs": CRS.from_user_input(source_crs).to_json_dict(),
@@ -2120,5 +2192,6 @@ class BoundCRS(CustomConstructorCRS):
                 transformation
             ).to_json_dict(),
         }
+        _add_area_of_use_to_json(bound_crs_json, area_of_use)
 
         super().__init__(bound_crs_json)

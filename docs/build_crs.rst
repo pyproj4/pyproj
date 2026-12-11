@@ -178,3 +178,31 @@ The PROJ string is quite lossy in this example, so it is not provided.
         name="NAD83 / Pennsylvania South + NAVD88 height", components=[projcrs, vertcrs]
     )
     crs_wkt = compcrs.to_wkt()
+
+
+Area of Use
+-----------
+
+.. versionadded:: 3.9.0
+
+An optional :class:`pyproj.aoi.AreaOfUse` can be passed to any custom CRS class
+using the ``area_of_use`` argument.
+
+.. code-block:: python
+
+    from pyproj.aoi import AreaOfUse
+    from pyproj.crs import ProjectedCRS
+    from pyproj.crs.coordinate_operation import UTMConversion
+
+    proj_crs = ProjectedCRS(
+        conversion=UTMConversion(15),
+        name="Custom UTM 15N",
+        area_of_use=AreaOfUse(
+            west=-96.0,
+            south=25.61,
+            east=-90.0,
+            north=84.0,
+            name="North America",
+        ),
+    )
+    crs_wkt = proj_crs.to_wkt()

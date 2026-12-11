@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 from typing import Any, NamedTuple, Optional
 
+from pyproj.aoi import AreaOfUse as AreaOfUse
 from pyproj.crs.enums import CoordinateOperationType
 from pyproj.enums import ProjVersion, WktVersion
 
@@ -12,15 +13,6 @@ class Axis:
     unit_name: str
     unit_auth_code: str
     unit_code: str
-
-class AreaOfUse:
-    west: float
-    south: float
-    east: float
-    north: float
-    name: str
-    @property
-    def bounds(self) -> tuple[float, float, float, float]: ...
 
 class Base:
     name: str

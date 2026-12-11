@@ -1,5 +1,6 @@
 import pytest
 
+from pyproj.aoi import AreaOfUse
 from pyproj.crs import (
     CRS,
     BoundCRS,
@@ -364,3 +365,114 @@ def test_custom_constructor_crs__to_2d(crs_3d):
     assert len(crs_2d.axis_info) == 2
     assert crs_2d.name == "TEST"
     assert crs_3d.to_2d(name="OTHER").name == "OTHER"
+
+
+@pytest.mark.parametrize(
+    "build_crs",
+    [
+        lambda aou: GeographicCRS(name="WGS 84", area_of_use=aou),
+        lambda aou: DerivedGeographicCRS(
+            base_crs=GeographicCRS(),
+            conversion=RotatedLatitudeLongitudeConversion(o_lat_p=0, o_lon_p=0),
+            area_of_use=aou,
+        ),
+        lambda aou: GeocentricCRS(name="WGS 84", area_of_use=aou),
+        lambda aou: ProjectedCRS(
+            conversion=AlbersEqualAreaConversion(0, 0),
+            name="Albers",
+            area_of_use=aou,
+        ),
+        lambda aou: VerticalCRS(
+            name="NAVD88 height",
+            datum="North American Vertical Datum 1988",
+            area_of_use=aou,
+        ),
+        lambda aou: CompoundCRS(
+            name="WGS 84 + NAVD88 height",
+            components=[
+                GeographicCRS(),
+                VerticalCRS(
+                    name="NAVD88 height",
+                    datum="North American Vertical Datum 1988",
+                ),
+            ],
+            area_of_use=aou,
+        ),
+        lambda aou: BoundCRS(
+            source_crs=ProjectedCRS(conversion=UTMConversion(12)),
+            target_crs="WGS 84",
+            transformation=ToWGS84Transformation(GeographicCRS(), 1, 2, 3, 4, 5, 6, 7),
+            area_of_use=aou,
+        ),
+    ],
+)
+def test_custom_crs__area_of_use(build_crs, tmp_path):
+    area_of_use = AreaOfUse(
+        west=-96.0, south=25.61, east=-90.0, north=84.0, name="North America"
+    )
+    crs = build_crs(area_of_use)
+    assert crs.area_of_use == area_of_use
+    assert "BBOX[25.61,-96,84,-90]" in crs.to_wkt()
+    assert_can_pickle(crs, tmp_path)
+
+
+def test_custom_crs__area_of_use_unnamed():
+    area_of_use = AreaOfUse(west=-180.0, south=-90.0, east=180.0, north=90.0)
+    crs = GeographicCRS(area_of_use=area_of_use)
+    assert crs.area_of_use == AreaOfUse(-180.0, -90.0, 180.0, 90.0, "undefined")
+    assert crs.area_of_use.bounds == (-180.0, -90.0, 180.0, 90.0)
+
+
+def test_custom_crs__area_of_use_antimeridian():
+    area_of_use = AreaOfUse(
+        west=170.0, south=-10.0, east=-170.0, north=10.0, name="Fiji"
+    )
+    crs = ProjectedCRS(
+        conversion=AlbersEqualAreaConversion(0, 0),
+        name="Fiji AEA",
+        area_of_use=area_of_use,
+    )
+    assert crs.area_of_use == area_of_use
+
+
+def test_custom_crs__area_of_use_from_existing_crs():
+    expected = CRS.from_epsg(26915).area_of_use
+    crs = ProjectedCRS(
+        conversion=UTMConversion(15),
+        name="Custom UTM 15N",
+        area_of_use=expected,
+    )
+    assert crs.area_of_use == expected
+
+
+@pytest.mark.parametrize(
+    "invalid_area",
+    [
+        (-96.0, 25.61, -90.0, 84.0),
+        "North America",
+        {"west": -96.0, "south": 25.61, "east": -90.0, "north": 84.0},
+    ],
+)
+def test_custom_crs__area_of_use_invalid_type(invalid_area):
+    with pytest.raises(
+        CRSError, match=r"Area of use must be of the type pyproj\.aoi\.AreaOfUse\."
+    ):
+        GeographicCRS(area_of_use=invalid_area)
+
+
+@pytest.mark.parametrize(
+    "bad_bounds",
+    [
+        (float("nan"), 0.0, 1.0, 1.0),
+        (0.0, float("nan"), 1.0, 1.0),
+        (0.0, 0.0, float("nan"), 1.0),
+        (0.0, 0.0, 1.0, float("nan")),
+        (None, 0.0, 1.0, 1.0),
+        (0.0, None, 1.0, 1.0),
+        (0.0, 0.0, None, 1.0),
+        (0.0, 0.0, 1.0, None),
+    ],
+)
+def test_custom_crs__area_of_use_null_bounds(bad_bounds):
+    with pytest.raises(ValueError, match="NaN or None values are not allowed"):
+        GeographicCRS(area_of_use=AreaOfUse(*bad_bounds))
