@@ -478,6 +478,8 @@ cdef class Geod:
                     # to match the (back azimuth) output of PROJ geod utilities.
                     if return_back_azimuth:
                         pazi2 =_reverse_azimuth(pazi2, factor=180)
+                    if radians:
+                        pazi2 *= _DG2RAD
                     azis_buff.data[iii] = pazi2
 
         return GeodIntermediateReturn(
