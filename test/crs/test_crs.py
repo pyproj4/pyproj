@@ -568,6 +568,13 @@ def test_ellipsoid__semi_minor_not_computed():
     assert not cc.datum.ellipsoid.is_semi_minor_computed
 
 
+def test_crs_prime_meridian__missing():
+    crs = CRS.from_epsg(5703)  # NAVD88 height (vertical CRS)
+    assert crs.prime_meridian is None
+    # The second access reads the cached result.
+    assert crs.prime_meridian is None
+
+
 def test_area_of_use():
     crs1 = CRS.from_epsg(4326)
     assert crs1.area_of_use.bounds == (-180.0, -90.0, 180.0, 90.0)
