@@ -3,6 +3,7 @@ Change Log
 
 Latest
 ------
+- BUG: Return intermediate azimuths in radians with ``radians=True`` in :meth:`pyproj.Geod.fwd_intermediate` and :meth:`pyproj.Geod.inv_intermediate` (issue #1693)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)
 - BUG: Download to the PROJ data directory with ``pyproj sync --system-directory`` (issue #1672)
 - BUG: Preserve ``force_over`` and ``only_best`` in :meth:`pyproj.transformer.Transformer.from_crs` when ``allow_ballpark=True`` (issue #1647)

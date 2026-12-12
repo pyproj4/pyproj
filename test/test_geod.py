@@ -379,6 +379,33 @@ def test_geodesic_fwd_intermediate__numpy(return_back_azimuth):
 
 
 @pytest.mark.parametrize("return_back_azimuth", [True, False])
+def test_geodesic_intermediate__radians(return_back_azimuth):
+    geod = Geod(ellps="clrk66")
+    kwargs = dict(
+        npts=5,
+        flags=GeodIntermediateFlag.AZIS_KEEP,
+        return_back_azimuth=return_back_azimuth,
+    )
+    deg = geod.inv_intermediate(
+        _BOSTON_LON, _BOSTON_LAT, _PORTLAND_LON, _PORTLAND_LAT, **kwargs
+    )
+    rad = geod.inv_intermediate(
+        *numpy.radians([_BOSTON_LON, _BOSTON_LAT, _PORTLAND_LON, _PORTLAND_LAT]),
+        radians=True,
+        **kwargs,
+    )
+    assert_almost_equal(rad.azis, numpy.radians(deg.azis))
+    deg = geod.fwd_intermediate(_BOSTON_LON, _BOSTON_LAT, -66.53, del_s=1000, **kwargs)
+    rad = geod.fwd_intermediate(
+        *numpy.radians([_BOSTON_LON, _BOSTON_LAT, -66.53]),
+        del_s=1000,
+        radians=True,
+        **kwargs,
+    )
+    assert_almost_equal(rad.azis, numpy.radians(deg.azis))
+
+
+@pytest.mark.parametrize("return_back_azimuth", [True, False])
 @pytest.mark.parametrize(
     "ellipsoid,true_az12,true_az21,expected_distance",
     [
