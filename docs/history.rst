@@ -12,6 +12,7 @@ Latest
 - DOC: Add concepts and glossary pages and make Getting Started friendlier to newcomers (issue #1507)
 - DOC: Use the ``densify_pts`` parameter name in the :meth:`pyproj.transformer.Transformer.transform_bounds` docstring
 - DOC: Link :meth:`pyproj.crs.CRS.get_geod` from the :class:`pyproj.Geod` API docs (issue #1170)
+- DOC: Clarify how to pass a dictionary of ellipsoid parameters to :class:`pyproj.Geod` (issue #1691)
 
 3.8.0
 ------
