@@ -2497,6 +2497,12 @@ cdef class _CRS(Base):
                 context,
                 self.projobj,
             )
+        if datum_pj == NULL:
+            # non-geodetic CRS (e.g. vertical) based on a datum ensemble
+            datum_pj = proj_crs_get_datum_ensemble(
+                context,
+                self.projobj,
+            )
         _clear_proj_error()
         if datum_pj == NULL:
             self._datum = False
