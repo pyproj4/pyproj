@@ -2035,7 +2035,7 @@ def test_transformer__get_last_used_operation():
     xxx, yyy = transformer.transform(1, 2)
     operation = transformer.get_last_used_operation()
     assert isinstance(operation, Transformer)
-    assert xxx, yyy == operation.transform(1, 2)
+    assert (xxx, yyy) == operation.transform(1, 2)
 
 
 def test_transformer_group_grid_check_none():
