@@ -12,6 +12,7 @@ Latest
 - DOC: Add concepts and glossary pages and make Getting Started friendlier to newcomers (issue #1507)
 - DOC: Use the ``densify_pts`` parameter name in the :meth:`pyproj.transformer.Transformer.transform_bounds` docstring
 - DOC: Link :meth:`pyproj.crs.CRS.get_geod` from the :class:`pyproj.Geod` API docs (issue #1170)
+- BUG: :meth:`pyproj.crs.CRS.to_cf` convert angular parameter values in grads or radians to degrees (issue #1641)
 
 3.8.0
 ------
