@@ -334,6 +334,43 @@ def test_geodesic_inv_intermediate__del_s__numpy(del_s_fact, flag):
     assert res.azis is azis
 
 
+@pytest.mark.parametrize(
+    "flag",
+    [
+        GeodIntermediateFlag.NPTS_ROUND,
+        GeodIntermediateFlag.NPTS_CEIL,
+        GeodIntermediateFlag.NPTS_TRUNC,
+    ],
+)
+@pytest.mark.parametrize("include_initial", [True, False])
+@pytest.mark.parametrize("include_terminus", [True, False])
+@pytest.mark.parametrize("dist", [0, 3000, 6000])
+def test_geodesic_inv_intermediate__del_s_longer_than_line(
+    flag, include_initial, include_terminus, dist
+):
+    geod = Geod(ellps="WGS84")
+    lon2, lat2, _ = geod.fwd(_BOSTON_LON, _BOSTON_LAT, 90, dist)
+    res = geod.inv_intermediate(
+        _BOSTON_LON,
+        _BOSTON_LAT,
+        lon2,
+        lat2,
+        del_s=10_000,
+        initial_idx=int(not include_initial),
+        terminus_idx=int(not include_terminus),
+        flags=flag,
+    )
+    expected_lonlats = []
+    if include_initial:
+        expected_lonlats.append((_BOSTON_LON, _BOSTON_LAT))
+    if include_terminus:
+        expected_lonlats.append((lon2, lat2))
+    assert res.npts == len(expected_lonlats)
+    assert_almost_equal(res.dist, dist)
+    assert_almost_equal(res.del_s, dist)
+    assert_almost_equal(list(zip(res.lons, res.lats)), expected_lonlats)
+
+
 @pytest.mark.parametrize("return_back_azimuth", [True, False])
 def test_geodesic_fwd_intermediate__numpy(return_back_azimuth):
     geod = Geod(ellps="clrk66")
