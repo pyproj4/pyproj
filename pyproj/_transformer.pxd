@@ -12,6 +12,7 @@ cdef class _TransformerGroup:
 
 cdef class _Transformer(Base):
     cdef PJ_PROJ_INFO proj_info
+    cdef bint _is_noop
     cdef readonly _area_of_use
     cdef readonly str type_name
     cdef readonly tuple _operations

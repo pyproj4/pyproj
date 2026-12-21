@@ -1,6 +1,9 @@
 import concurrent.futures
 import os
 import pickle
+import shutil
+import subprocess
+import sys
 from array import array
 from functools import partial
 from glob import glob
@@ -14,7 +17,7 @@ from numpy.testing import assert_almost_equal, assert_array_equal
 
 import pyproj
 from pyproj import CRS, Proj, Transformer, itransform, transform
-from pyproj.datadir import append_data_dir
+from pyproj.datadir import append_data_dir, get_data_dir
 from pyproj.enums import CRSExtentUse, IntermediateCRSUse, TransformDirection
 from pyproj.exceptions import ProjError
 from pyproj.transformer import AreaOfInterest, TransformerGroup
@@ -2020,6 +2023,96 @@ def test_transformer__only_best__allow_ballpark():
             match=r"Grid ca_nrc_ntv2_0.tif is not available.",
         ):
             transformer.transform(60, -100, errcheck=True)
+
+
+@pytest.mark.grid
+@pytest.mark.parametrize("direction", ["FORWARD", "INVERSE"])
+@pytest.mark.parametrize(
+    "crs_from, crs_to, grid, height",
+    [
+        ("EPSG:4326+5773", "EPSG:4979", "us_nga_egm96_15.tif", -33.808),
+        ("EPSG:4326+3855", "EPSG:4979", "us_nga_egm08_25.tif", -33.489),
+        ("EPSG:6318+5703", "EPSG:6319", "us_noaa_g2018u0.tif", -33.444),
+    ],
+)
+def test_transformer__only_best__noop(crs_from, crs_to, grid, height, direction):
+    # Without the grid, the only operation left is a noop
+    lat, lon = 34.2048, -118.1733
+    bounds = (34, -119, 35, -118)
+    with proj_network_env():
+        pyproj.network.set_network_enabled(active=False)
+        transformer = Transformer.from_crs(crs_from, crs_to, only_best=True)
+        transform = partial(transformer.transform, direction=direction)
+        itransform = partial(transformer.itransform, direction=direction)
+        transform_bounds = partial(transformer.transform_bounds, direction=direction)
+
+        if grids_available(grid, check_network=False):
+            expected = (lat, lon, height if direction == "FORWARD" else -height)
+            assert_almost_equal(transform(lat, lon, 0, errcheck=True), expected, 3)
+            assert_almost_equal(
+                numpy.ravel(transform([lat], [lon], [0], errcheck=True)), expected, 3
+            )
+            assert_almost_equal(
+                list(itransform([(lat, lon, 0)], errcheck=True)), [expected], 3
+            )
+            return
+
+        assert transform(lat, lon, 0) == (numpy.inf,) * 3
+        assert transform([lat], [lon], [0]) == ([numpy.inf],) * 3
+        assert list(itransform([(lat, lon, 0)])) == [(numpy.inf,) * 3]
+        assert transform_bounds(*bounds) == (numpy.inf,) * 4
+
+        error = "No operation matching criteria found for coordinate"
+        with pytest.raises(ProjError, match=error):
+            transform(lat, lon, 0, errcheck=True)
+        with pytest.raises(ProjError, match=error):
+            transform([lat], [lon], [0], errcheck=True)
+        with pytest.raises(ProjError, match=error):
+            list(itransform([(lat, lon, 0)], errcheck=True))
+        with pytest.raises(ProjError, match=error):
+            transform_bounds(*bounds, errcheck=True)
+
+
+@pytest.mark.grid
+def test_transform_bounds__only_best__noop__area_of_use():
+    with proj_network_env():
+        pyproj.network.set_network_enabled(active=False)
+        transformer = Transformer.from_crs(
+            "EPSG:6318+5703", "EPSG:6319", only_best=True
+        )
+        # PROJ uses the noop outside of the area of use of the grids
+        outside = (50, 10, 51, 11)
+        assert transformer.transform_bounds(*outside, errcheck=True) == outside
+        if not grids_available("us_noaa_g2018u0.tif", check_network=False):
+            # only the southern edge crosses the area of use
+            assert transformer.transform_bounds(40, -129, 50, -60) == (numpy.inf,) * 4
+            assert transformer.transform_bounds(*outside, errcheck=True) == outside
+
+
+def test_transformer__only_best_default__noop(tmp_path):
+    shutil.copy(Path(get_data_dir(), "proj.db"), tmp_path)
+    subprocess.run(
+        [sys.executable, Path(__file__).parent / "only_best_default.py", tmp_path],
+        check=True,
+        env={
+            **os.environ,
+            "PROJ_NETWORK": "OFF",
+            "PROJ_ONLY_BEST_DEFAULT": "YES",
+            "PROJ_USER_WRITABLE_DIRECTORY": str(tmp_path),
+        },
+    )
+
+
+@pytest.mark.parametrize("direction", ["FORWARD", "INVERSE"])
+def test_transformer__noop(direction):
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:4326", only_best=True)
+    assert transformer.name == "noop"
+    kwargs = {"direction": direction, "errcheck": True}
+    # inf shows that PROJ is not called, as it would return inf for all values
+    assert transformer.transform(1, 2, numpy.inf, **kwargs) == (1, 2, numpy.inf)
+    assert transformer.transform([1], [2], [3], **kwargs) == ([1], [2], [3])
+    assert list(transformer.itransform([(1, 2, 3)], **kwargs)) == [(1, 2, 3)]
+    assert transformer.transform_bounds(1, 2, 3, 4, **kwargs) == (1, 2, 3, 4)
 
 
 def test_transformer__get_last_used_operation():

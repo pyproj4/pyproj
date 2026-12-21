@@ -9,6 +9,7 @@ Latest
 - PERF: Clone the transformer for other threads instead of creating it again (issue #1649)
 - BUG: Keep the CA bundle path alive for contexts made in other threads (issue #1644)
 - BUG: Keep the user data directory alive for contexts made in other threads (issue #1642)
+- BUG: Do not return the input with ``only_best`` if the best transformation is not available (issue #1697)
 - DOC: Add concepts and glossary pages and make Getting Started friendlier to newcomers (issue #1507)
 - DOC: Use the ``densify_pts`` parameter name in the :meth:`pyproj.transformer.Transformer.transform_bounds` docstring
 - DOC: Link :meth:`pyproj.crs.CRS.get_geod` from the :class:`pyproj.Geod` API docs (issue #1170)

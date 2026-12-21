@@ -6,7 +6,9 @@ from libc.stdlib cimport free, malloc
 import copy
 import re
 import warnings
+from array import array
 from collections import namedtuple
+from math import inf
 
 from pyproj._compat cimport _is_scalar, cstrencode
 from pyproj._context cimport _clear_proj_error, _get_proj_error, pyproj_context_create
@@ -457,6 +459,9 @@ cdef class _Transformer(Base):
             raise ProjError("Input is not a transformation.")
         cdef PJ_TYPE transformer_type = proj_get_type(self.projobj)
         self.type_name = _TRANSFORMER_TYPE_MAP[transformer_type]
+        # A set of operations (PJ_TYPE_UNKNOWN) has the ID of the only operation
+        # that can be used. With only_best, PROJ can still refuse to use it.
+        self._is_noop = self.id == "noop" and transformer_type != PJ_TYPE_UNKNOWN
         self._set_base_info()
         _clear_proj_error()
 
@@ -788,7 +793,7 @@ cdef class _Transformer(Base):
         bint radians,
         bint errcheck,
     ):
-        if self.id == "noop":
+        if self._is_noop:
             return
 
         cdef:
@@ -900,7 +905,7 @@ cdef class _Transformer(Base):
             double coord_t = HUGE_VAL if intime is None else intime
 
         cdef tuple return_data
-        if self.id == "noop":
+        if self._is_noop:
             return_data = (coord_x, coord_y)
             if inz is not None:
                 return_data += (coord_z,)
@@ -966,7 +971,7 @@ cdef class _Transformer(Base):
         bint errcheck,
     ):
         # private function to itransform function
-        if self.id == "noop":
+        if self._is_noop:
             return
 
         cdef:
@@ -1071,8 +1076,27 @@ cdef class _Transformer(Base):
     ):
         cdef PJ_DIRECTION pj_direction = get_pj_direction(direction)
 
-        if self.id == "noop" or pj_direction == PJ_IDENT:
+        if self._is_noop or pj_direction == PJ_IDENT:
             return (left, bottom, right, top)
+
+        cdef:
+            Py_ssize_t iii
+            double step_x
+            double step_y
+
+        if self.id == "noop":
+            # proj_trans_bounds() returns the input for this ID without checking
+            # that PROJ allows the operation. So, check the points it would use.
+            xxx = array("d")
+            yyy = array("d")
+            for iii in range(densify_pts + 1):
+                step_x = (right - left) * iii / (densify_pts + 1)
+                step_y = (top - bottom) * iii / (densify_pts + 1)
+                xxx.extend((left, left + step_x, right, right - step_x))
+                yyy.extend((top - step_y, bottom, bottom + step_y, top))
+            self._transform(xxx, yyy, None, None, direction, radians, errcheck)
+            if inf in xxx:
+                return (inf, inf, inf, inf)
 
         cdef:
             int errno = 0
