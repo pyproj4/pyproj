@@ -2022,6 +2022,56 @@ def test_transformer__only_best__allow_ballpark():
             transformer.transform(60, -100, errcheck=True)
 
 
+def _run_in_new_thread(func):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(func).result()
+
+
+@pytest.mark.parametrize("always_xy", [True, False])
+@pytest.mark.parametrize("direction", ["FORWARD", "INVERSE"])
+def test_transformer__new_thread__radians(direction, always_xy):
+    transformer = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=always_xy)
+    point = (532000, 180000)
+    if direction == "INVERSE":
+        point = transformer.transform(*point, radians=True)
+
+    def transform_all():
+        kwargs = {"direction": direction, "radians": True}
+        return (
+            transformer.transform(*point, **kwargs),
+            transformer.transform([point[0]], [point[1]], **kwargs),
+            list(transformer.itransform([point], **kwargs)),
+            transformer.transform_bounds(*point, *point, **kwargs),
+        )
+
+    assert _run_in_new_thread(transform_all) == transform_all()
+
+
+def test_transformer__new_thread__radian_crs():
+    crs = CRS(
+        CRS("EPSG:4267")
+        .to_wkt()
+        .replace('["degree",0.0174532925199433]', '["radian",1]')
+        .replace(',ID["EPSG",4267]', "")
+    )
+    transformer = Transformer.from_crs(crs, "EPSG:4269", always_xy=True)
+    transform = partial(transformer.transform, -79.4, 43.65)
+    assert _run_in_new_thread(transform) == transform()
+
+
+@pytest.mark.parametrize("always_xy", [True, False])
+def test_transformer__new_thread__bounds_antimeridian(always_xy):
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:3338", always_xy=always_xy)
+    bounds = (172.42, 51.3, -129.99, 71.4)
+    if not always_xy:
+        bounds = (51.3, 172.42, 71.4, -129.99)
+    transform_bounds = partial(transformer.transform_bounds, *bounds)
+    assert_almost_equal(
+        transform_bounds(), (-2257391, 143637, 1648473, 2681390), decimal=0
+    )
+    assert _run_in_new_thread(transform_bounds) == transform_bounds()
+
+
 def test_transformer__get_last_used_operation():
     transformer = Transformer.from_crs("EPSG:4326", "EPSG:3857")
     with pytest.raises(

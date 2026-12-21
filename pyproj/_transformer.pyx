@@ -740,9 +740,18 @@ cdef class _Transformer(Base):
 
         Returns
         -------
-        _Transformer:
-            The copy.
+        _Transformer | None:
+            The copy or None if PROJ would not copy the units.
         """
+        # proj_clone() does not copy the units of a set of operations.
+        # They are needed for radians and to transform bounds.
+        if proj_get_type(self.projobj) == PJ_TYPE_UNKNOWN and (
+            proj_angular_input(self.projobj, PJ_FWD)
+            or proj_angular_output(self.projobj, PJ_FWD)
+            or proj_degree_input(self.projobj, PJ_FWD)
+            or proj_degree_output(self.projobj, PJ_FWD)
+        ):
+            return None
         cdef _Transformer transformer = _Transformer()
         transformer.context = pyproj_context_create()
         transformer._context_manager = get_context_manager()

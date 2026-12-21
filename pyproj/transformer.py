@@ -478,10 +478,11 @@ class Transformer:
         if self._local.transformer is None:
             # Other threads clone the original instead of searching for the
             # operations again. PROJ 9.8 is the first to clone every flag.
+            # _clone returns None if PROJ would not copy the units.
             if PROJ_VERSION >= (9, 8, 0):
                 with self._original_lock:
                     self._local.transformer = self._original._clone()
-            else:
+            if self._local.transformer is None:
                 self._local.transformer = self._transformer_maker()
         return self._local.transformer
 
