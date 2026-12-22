@@ -13,7 +13,6 @@ from typing import Any, Optional
 
 from pyproj._crs import (
     _CRS,
-    AreaOfUse,
     AuthorityMatchInfo,
     Axis,
     CoordinateOperation,
@@ -25,6 +24,7 @@ from pyproj._crs import (
     is_proj,
     is_wkt,
 )
+from pyproj.aoi import AreaOfUse
 from pyproj.crs._cf1x8 import (
     _GEOGRAPHIC_GRID_MAPPING_NAME_MAP,
     _GRID_MAPPING_NAME_MAP,
@@ -1823,7 +1823,7 @@ def _add_area_of_use_to_json(
     if area_of_use is None:
         return
     if not isinstance(area_of_use, AreaOfUse):
-        raise CRSError("Area of use must be of the type pyproj.aoi.AreaOfUse.")
+        raise TypeError("Area of use must be of the type pyproj.aoi.AreaOfUse.")
     if (
         is_null(area_of_use.west)
         or is_null(area_of_use.south)

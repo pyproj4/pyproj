@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import Any, NamedTuple, Optional
 
-from pyproj.aoi import AreaOfUse as AreaOfUse
+from pyproj.aoi import AreaOfUse
 from pyproj.crs.enums import CoordinateOperationType
 from pyproj.enums import ProjVersion, WktVersion
 

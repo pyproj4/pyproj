@@ -455,7 +455,7 @@ def test_custom_crs__area_of_use_from_existing_crs():
 )
 def test_custom_crs__area_of_use_invalid_type(invalid_area):
     with pytest.raises(
-        CRSError, match=r"Area of use must be of the type pyproj\.aoi\.AreaOfUse\."
+        TypeError, match=r"Area of use must be of the type pyproj\.aoi\.AreaOfUse\."
     ):
         GeographicCRS(area_of_use=invalid_area)
 
