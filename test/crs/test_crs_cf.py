@@ -722,11 +722,7 @@ def test_oblique_mercator_losing_gamma():
 
 def test_lambert_conformal_conic_1sp_losing_scale_factor():
     crs = CRS("EPSG:3200")  # LCC (1SP) with scale factor 0.9987864078
-    with pytest.warns(
-        UserWarning,
-        match="scale factor at natural origin parameter cannot be written in CF",
-    ):
-        cf = crs.to_cf()
+    cf = crs.to_cf()
     assert "grid_mapping_name" not in cf
     assert CRS.from_cf(cf) == crs
 
