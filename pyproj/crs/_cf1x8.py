@@ -459,12 +459,7 @@ def _lambert_conformal_conic__to_cf(conversion):
             "false_northing": params["northing_at_false_origin"],
         }
     if params["scale_factor_at_natural_origin"] != 1:
-        # CF has no scale factor for this projection. Leave out the grid mapping
-        # so only crs_wkt describes the projection.
-        warnings.warn(
-            "scale factor at natural origin parameter cannot be written in CF, "
-            "the grid mapping is omitted and crs_wkt must be used"
-        )
+        # The CF grid_mapping LCC 1SP variant only supports a scale factor of 1.
         return {}
     return {
         "grid_mapping_name": "lambert_conformal_conic",
