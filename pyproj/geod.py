@@ -144,9 +144,15 @@ class Geod(_Geod):
         """
         initialize a Geod class instance.
 
-        Geodetic parameters for specifying the ellipsoid
-        can be given in a dictionary 'initparams', as keyword arguments,
-        or as as proj geod initialization string.
+        Supply the ellipsoid parameters as keyword arguments or as a PROJ
+        initialization string (the ``initstring`` argument). To use a dictionary
+        of parameters, unpack it into keyword arguments with ``Geod(**params)``.
+        Passing the dictionary directly is not supported.
+
+        >>> from pyproj import Geod
+        >>> params = {"ellps": "WGS84"}
+        >>> Geod(**params).a
+        6378137.0
 
         You can get a dictionary of ellipsoids using :func:`pyproj.get_ellps_map`
         or with the variable `pyproj.pj_ellps`.
@@ -195,7 +201,7 @@ class Geod(_Geod):
         >>> f"{az12:.3f} {az21:.3f} {dist:.3f}"
         '-66.531 75.654 4164192.708'
         """
-        # if initparams is a proj-type init string,
+        # if initstring is a proj-type init string,
         # convert to dict.
         ellpsd: dict[str, str | float] = {}
         if initstring is not None:
