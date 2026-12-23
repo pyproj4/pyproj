@@ -1746,7 +1746,7 @@ cdef class Param:
         return param
 
     def __str__(self):
-        return f"{self.auth_name}:{self.auth_code}"
+        return f"{self.auth_name}:{self.code}"
 
     def __repr__(self):
         return (

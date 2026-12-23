@@ -672,6 +672,7 @@ def test_coordinate_operation():
         "Param(name=False northing, auth_name=EPSG, code=8807, value=0.0, "
         "unit_name=metre, unit_auth_name=EPSG, unit_code=9001, unit_category=linear)]"
     )
+    assert str(crs.coordinate_operation.params[0]) == "EPSG:8801"
     assert crs.coordinate_operation.grids == []
 
 
