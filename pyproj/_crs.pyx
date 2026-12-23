@@ -2463,7 +2463,7 @@ cdef class _CRS(Base):
             The prime meridian object with associated attributes.
         """
         if self._prime_meridian is not None:
-            return None if self._prime_meridian is True else self._prime_meridian
+            return None if self._prime_meridian is False else self._prime_meridian
         cdef PJ_CONTEXT* context = pyproj_context_create()
         cdef PJ* prime_meridian_pj = proj_get_prime_meridian(
             context,
