@@ -63,7 +63,7 @@ class Ellipsoid(_CRSParts):
 
 class PrimeMeridian(_CRSParts):
     longitude: float
-    unit_conversion_factor: str
+    unit_conversion_factor: float
     unit_name: str
     @staticmethod
     def from_authority(auth_name: str, code: int | str) -> PrimeMeridian: ...
@@ -115,7 +115,7 @@ class Param:
     name: str
     auth_name: str
     code: str
-    value: str
+    value: str | float
     unit_conversion_factor: float
     unit_name: str
     unit_auth_name: str

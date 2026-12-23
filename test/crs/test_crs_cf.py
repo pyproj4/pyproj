@@ -3,7 +3,7 @@ import pytest
 from numpy.testing import assert_almost_equal
 from packaging import version
 
-from pyproj import CRS
+from pyproj import CRS, Transformer
 from pyproj.crs import ProjectedCRS
 from pyproj.crs._cf1x8 import _try_list_if_string
 from pyproj.crs.coordinate_operation import (
@@ -725,6 +725,118 @@ def test_lambert_conformal_conic_1sp_losing_scale_factor():
     cf = crs.to_cf()
     assert "grid_mapping_name" not in cf
     assert CRS.from_cf(cf) == crs
+
+
+def test_to_cf_prime_meridian_grads():
+    crs = CRS("EPSG:27572")
+    cf = crs.to_cf()
+    assert_almost_equal(cf["longitude_of_prime_meridian"], 2.33722917)
+
+    geog_crs = CRS("+proj=longlat +pm=paris +ellps=clrk80ign")
+    geog_cf = geog_crs.to_cf()
+    assert_almost_equal(geog_cf["longitude_of_prime_meridian"], 2.33722917)
+    geog_cf.pop("crs_wkt")
+    roundtrip = CRS.from_cf(geog_cf)
+    assert_almost_equal(
+        Transformer.from_crs(4326, geog_crs, always_xy=True).transform(2.5, 47.0),
+        Transformer.from_crs(4326, roundtrip, always_xy=True).transform(2.5, 47.0),
+    )
+
+
+def test_to_cf_angular_params_grads():
+    wkt_grad = (
+        'PROJCRS["Custom Grad LCC",'
+        'BASEGEOGCRS["Custom Paris",'
+        'DATUM["Custom",'
+        'ELLIPSOID["Clarke 1880 (IGN)",6378249.2,293.466021293627,LENGTHUNIT["metre",1]]],'
+        'PRIMEM["Paris",2.5969213,ANGLEUNIT["grad",0.015707963267948967]]],'
+        'CONVERSION["LCC 1SP grad",'
+        'METHOD["Lambert Conic Conformal (1SP)",ID["EPSG",9801]],'
+        'PARAMETER["Latitude of natural origin",52,ANGLEUNIT["grad",0.015707963267948967]],'
+        'PARAMETER["Longitude of natural origin",10,ANGLEUNIT["grad",0.015707963267948967]],'
+        'PARAMETER["Scale factor at natural origin",1,SCALEUNIT["unity",1]],'
+        'PARAMETER["False easting",600000,LENGTHUNIT["metre",1]],'
+        'PARAMETER["False northing",2200000,LENGTHUNIT["metre",1]]],'
+        "CS[Cartesian,2],"
+        'AXIS["easting (X)",east,ORDER[1],LENGTHUNIT["metre",1]],'
+        'AXIS["northing (Y)",north,ORDER[2],LENGTHUNIT["metre",1]]]'
+    )
+    crs = CRS(wkt_grad)
+    cf = crs.to_cf()
+    assert_almost_equal(cf["longitude_of_prime_meridian"], 2.33722917)
+    assert_almost_equal(cf["standard_parallel"], 46.8)
+    assert_almost_equal(cf["longitude_of_central_meridian"], 9.0)
+    assert cf["false_easting"] == 600000.0
+    assert cf["false_northing"] == 2200000.0
+    cf.pop("crs_wkt")
+    roundtrip = CRS.from_cf(cf)
+    assert_almost_equal(
+        Transformer.from_crs(4326, crs, always_xy=True).transform(2.5, 47.0),
+        Transformer.from_crs(4326, roundtrip, always_xy=True).transform(2.5, 47.0),
+    )
+
+    omerc_crs = CRS("EPSG:29702")
+    with pytest.warns(
+        UserWarning,
+        match="angle from rectified to skew grid parameter lost in conversion to CF",
+    ):
+        omerc_cf = omerc_crs.to_cf()
+    assert_almost_equal(omerc_cf["longitude_of_prime_meridian"], 2.33722917)
+    assert_almost_equal(omerc_cf["latitude_of_projection_origin"], -18.9)
+    assert_almost_equal(omerc_cf["longitude_of_projection_origin"], 44.1)
+    assert_almost_equal(omerc_cf["azimuth_of_central_line"], 18.9)
+
+
+def test_to_cf_angular_params_radians():
+    wkt_rad = (
+        'PROJCRS["Custom Radian TM",'
+        'BASEGEOGCRS["Custom",'
+        'DATUM["World Geodetic System 1984",'
+        'ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]]],'
+        'PRIMEM["Custom",0.1,ANGLEUNIT["radian",1]]],'
+        'CONVERSION["TM rad",'
+        'METHOD["Transverse Mercator",ID["EPSG",9807]],'
+        'PARAMETER["Latitude of natural origin",0.7853981633974483,ANGLEUNIT["radian",1]],'
+        'PARAMETER["Longitude of natural origin",0.2617993877991494,ANGLEUNIT["radian",1]],'
+        'PARAMETER["Scale factor at natural origin",0.9996,SCALEUNIT["unity",1]],'
+        'PARAMETER["False easting",500000,LENGTHUNIT["metre",1]],'
+        'PARAMETER["False northing",0,LENGTHUNIT["metre",1]]],'
+        "CS[Cartesian,2],"
+        'AXIS["easting (X)",east,ORDER[1],LENGTHUNIT["metre",1]],'
+        'AXIS["northing (Y)",north,ORDER[2],LENGTHUNIT["metre",1]]]'
+    )
+    cf = CRS(wkt_rad).to_cf()
+    assert_almost_equal(cf["longitude_of_prime_meridian"], numpy.degrees(0.1))
+    assert_almost_equal(cf["latitude_of_projection_origin"], 45.0)
+    assert_almost_equal(cf["longitude_of_central_meridian"], 15.0)
+    assert cf["scale_factor_at_central_meridian"] == 0.9996
+    assert cf["false_easting"] == 500000.0
+
+
+def test_to_cf_oblique_mercator_gamma_100_grads(recwarn):
+    wkt_omerc_grad = (
+        'PROJCRS["Grad Oblique Mercator",'
+        'BASEGEOGCRS["WGS 84",'
+        'DATUM["World Geodetic System 1984",'
+        'ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]]]],'
+        'CONVERSION["HOM grad",'
+        'METHOD["Hotine Oblique Mercator (variant B)",ID["EPSG",9815]],'
+        'PARAMETER["Latitude of projection centre",50,ANGLEUNIT["grad",0.01570796326794895]],'
+        'PARAMETER["Longitude of projection centre",10,ANGLEUNIT["grad",0.01570796326794895]],'
+        'PARAMETER["Azimuth at projection centre",20,ANGLEUNIT["grad",0.01570796326794895]],'
+        'PARAMETER["Angle from Rectified to Skew Grid",100,ANGLEUNIT["grad",0.01570796326794895]],'
+        'PARAMETER["Scale factor at projection centre",1,SCALEUNIT["unity",1]],'
+        'PARAMETER["Easting at projection centre",0,LENGTHUNIT["metre",1]],'
+        'PARAMETER["Northing at projection centre",0,LENGTHUNIT["metre",1]]],'
+        "CS[Cartesian,2],"
+        'AXIS["easting (X)",east,ORDER[1],LENGTHUNIT["metre",1]],'
+        'AXIS["northing (Y)",north,ORDER[2],LENGTHUNIT["metre",1]]]'
+    )
+    cf = CRS(wkt_omerc_grad).to_cf()
+    assert len(recwarn) == 0
+    assert_almost_equal(cf["latitude_of_projection_origin"], 45.0)
+    assert_almost_equal(cf["longitude_of_projection_origin"], 9.0)
+    assert_almost_equal(cf["azimuth_of_central_line"], 18.0)
 
 
 def test_cf_from_invalid():
