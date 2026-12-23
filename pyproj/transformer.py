@@ -23,13 +23,14 @@ from typing import Any, Literal, overload
 from pyproj import CRS
 from pyproj._compat import cstrencode
 from pyproj._context import _clear_proj_error
-from pyproj._crs import AreaOfUse, CoordinateOperation
+from pyproj._crs import CoordinateOperation
 from pyproj._transformer import (  # noqa: F401 pylint: disable=unused-import
     AreaOfInterest,
     _Transformer,
     _TransformerGroup,
 )
 from pyproj._version import PROJ_VERSION
+from pyproj.aoi import AreaOfUse
 from pyproj.datadir import get_user_data_dir
 from pyproj.enums import (
     CRSExtentUse,

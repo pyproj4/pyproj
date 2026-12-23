@@ -1,7 +1,8 @@
 from array import array
 from typing import Any, NamedTuple
 
-from pyproj._crs import _CRS, AreaOfUse, Base, CoordinateOperation
+from pyproj._crs import _CRS, Base, CoordinateOperation
+from pyproj.aoi import AreaOfUse
 from pyproj.enums import (
     CRSExtentUse,
     GridAvailabilityUse,
