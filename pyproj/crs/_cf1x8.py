@@ -6,6 +6,7 @@ http://cfconventions.org/cf-conventions/cf-conventions.html#appendix-grid-mappin
 
 """
 
+import math
 import warnings
 
 from pyproj._crs import Datum, Ellipsoid, PrimeMeridian
@@ -366,10 +367,23 @@ _GEOGRAPHIC_GRID_MAPPING_NAME_MAP = {
 }
 
 
+def _to_degrees(value: float, unit_conversion_factor: float) -> float:
+    if (
+        not math.isfinite(unit_conversion_factor)
+        or unit_conversion_factor == 0
+        or math.isclose(unit_conversion_factor, math.radians(1.0), rel_tol=1e-12)
+    ):
+        return value
+    return math.degrees(value * unit_conversion_factor)
+
+
 def _to_dict(operation):
     param_dict = {}
     for param in operation.params:
-        param_dict[param.name.lower().replace(" ", "_")] = param.value
+        value = param.value
+        if param.unit_category == "angular" and isinstance(value, (int, float)):
+            value = _to_degrees(value, param.unit_conversion_factor)
+        param_dict[param.name.lower().replace(" ", "_")] = value
     return param_dict
 
 
@@ -514,7 +528,7 @@ def _oblique_mercator__to_cf(conversion):
     http://cfconventions.org/cf-conventions/cf-conventions.html#_oblique_mercator
     """
     params = _to_dict(conversion)
-    if params["angle_from_rectified_to_skew_grid"] != 90:
+    if not math.isclose(params["angle_from_rectified_to_skew_grid"], 90):
         warnings.warn(
             "angle from rectified to skew grid parameter lost in conversion to CF"
         )
