@@ -438,6 +438,8 @@ cdef class Geod:
                             GEOD_INTER_FLAG_NPTS_CEIL:
                         s12 = ceil(s12)
                     npts = int(s12)
+                    # keep the included end points when the line is shorter than del_s
+                    npts = max(npts, 2 - initial_idx - terminus_idx, 0)
                 if (flags & GEOD_INTER_FLAG_DEL_S_MASK) == GEOD_INTER_FLAG_DEL_S_RECALC:
                     # calc the distance increment by the number of required points
                     del_s = line.s13 / (npts + initial_idx + terminus_idx - 1)

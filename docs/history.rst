@@ -3,6 +3,7 @@ Change Log
 
 Latest
 ------
+- BUG: Avoid ``ZeroDivisionError`` in :meth:`pyproj.Geod.inv_intermediate` when ``del_s`` is longer than the line (issue #1701)
 - BUG: Fix ``str()`` of :class:`pyproj._crs.Param` raising ``AttributeError``
 - BUG: Omit the grid mapping when the scale factor of a Lambert Conic Conformal (1SP) projection is not 1 (issue #1674)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)
