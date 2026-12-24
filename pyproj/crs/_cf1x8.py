@@ -96,6 +96,8 @@ def _get_standard_parallels(standard_parallel):
         first_parallel = float(standard_parallel)
         second_parallel = None
     except TypeError:
+        if len(standard_parallel) == 1:
+            return standard_parallel[0], None
         first_parallel, second_parallel = standard_parallel
     return first_parallel, second_parallel
 
@@ -107,9 +109,12 @@ def _albers_conical_equal_area(cf_params):
     first_parallel, second_parallel = _get_standard_parallels(
         cf_params["standard_parallel"]
     )
+    if second_parallel is None:
+        # one standard parallel: the cone is tangent, so both are the same
+        second_parallel = first_parallel
     return AlbersEqualAreaConversion(
         latitude_first_parallel=first_parallel,
-        latitude_second_parallel=second_parallel or 0.0,
+        latitude_second_parallel=second_parallel,
         latitude_false_origin=cf_params.get("latitude_of_projection_origin", 0.0),
         longitude_false_origin=cf_params.get("longitude_of_central_meridian", 0.0),
         easting_false_origin=cf_params.get("false_easting", 0.0),
@@ -166,6 +171,14 @@ def _lambert_conformal_conic(cf_params):
     first_parallel, second_parallel = _get_standard_parallels(
         cf_params["standard_parallel"]
     )
+    if (
+        second_parallel is None
+        and cf_params.get("latitude_of_projection_origin", first_parallel)
+        != first_parallel
+    ):
+        # The 1SP method has its origin on the standard parallel. Use the 2SP
+        # method with equal parallels to keep a different origin latitude.
+        second_parallel = first_parallel
     if second_parallel is not None:
         return LambertConformalConic2SPConversion(
             latitude_first_parallel=first_parallel,

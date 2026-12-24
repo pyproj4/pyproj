@@ -3,7 +3,7 @@ import pytest
 from numpy.testing import assert_almost_equal
 from packaging import version
 
-from pyproj import CRS
+from pyproj import CRS, Transformer
 from pyproj.crs import ProjectedCRS
 from pyproj.crs._cf1x8 import _try_list_if_string
 from pyproj.crs.coordinate_operation import (
@@ -639,6 +639,40 @@ def test_cf_lambert_conformal_conic_2sp(standard_parallel):
         "no_defs": None,
         "type": "crs",
     }
+
+
+@pytest.mark.parametrize(
+    "grid_mapping_name, proj",
+    [("lambert_conformal_conic", "lcc"), ("albers_conical_equal_area", "aea")],
+)
+@pytest.mark.parametrize(
+    "standard_parallel", [30.0, [30.0], numpy.array([30.0], dtype="f4")]
+)
+def test_cf_conic__one_standard_parallel(grid_mapping_name, proj, standard_parallel):
+    crs = CRS.from_cf(
+        {
+            "grid_mapping_name": grid_mapping_name,
+            "standard_parallel": standard_parallel,
+            "latitude_of_projection_origin": 40.0,
+            "longitude_of_central_meridian": -100.0,
+            "earth_radius": 6370000.0,
+        }
+    )
+    cf_dict = crs.to_cf()
+    assert cf_dict["standard_parallel"] == (30.0, 30.0)
+    assert cf_dict["latitude_of_projection_origin"] == 40.0
+
+    expected_crs = CRS(
+        f"+proj={proj} +lat_1=30 +lat_2=30 +lat_0=40 +lon_0=-100 +R=6370000 +type=crs"
+    )
+    lon, lat = [-100, -90], [40, 45]
+    assert_almost_equal(
+        Transformer.from_crs(crs.geodetic_crs, crs, always_xy=True).transform(lon, lat),
+        Transformer.from_crs(
+            expected_crs.geodetic_crs, expected_crs, always_xy=True
+        ).transform(lon, lat),
+        decimal=3,
+    )
 
 
 def test_oblique_mercator():
