@@ -3,6 +3,7 @@ Change Log
 
 Latest
 ------
+- DOC: Fix runnable examples for geodesic length and area with Shapely geometries
 - BUG: Fix ``str()`` of :class:`pyproj._crs.Param` raising ``AttributeError``
 - BUG: Omit the grid mapping when the scale factor of a Lambert Conic Conformal (1SP) projection is not 1 (issue #1674)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)
