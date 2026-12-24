@@ -7,6 +7,7 @@ import pytest
 from pyproj.aoi import BBox
 from pyproj.sync import (
     _download_resource_file,
+    _filter_bbox,
     _load_grid_geojson,
     _sha256sum,
     get_transform_grid_list,
@@ -53,6 +54,46 @@ def test_get_transform_grid_list__bbox__out_of_bounds():
         "us_nga",
         "us_noaa",
     ]
+
+
+def _polygon(west, south, east, north):
+    return [[[west, south], [east, south], [east, north], [west, north], [west, south]]]
+
+
+@pytest.mark.parametrize(
+    "bbox, intersects, contains",
+    [
+        (BBox(-150, 61, -149, 62), True, False),
+        (BBox(175, 61, 176, 62), True, False),
+        (BBox(210, 61, 211, 62), True, False),
+        (BBox(170, 40, 240, 80), True, True),
+        (BBox(-190, 40, -120, 80), True, True),
+        (BBox(-120, 61, -119, 62), False, False),
+        (BBox(160, 61, 161, 62), False, False),
+        (BBox(-150, 20, -149, 21), False, False),
+    ],
+)
+def test__filter_bbox__grid_crosses_antimeridian(bbox, intersects, contains):
+    # extent of us_noaa_geoid09_ak.tif
+    feature = {
+        "geometry": {
+            "type": "MultiPolygon",
+            "coordinates": [
+                _polygon(172, 49, 180, 72),
+                _polygon(-180, 49, -126, 72),
+            ],
+        }
+    }
+    assert _filter_bbox(feature, bbox, "intersects", True) is intersects
+    assert _filter_bbox(feature, bbox, "contains", True) is contains
+
+
+def test__filter_bbox__bbox_crosses_antimeridian():
+    feature = {
+        "geometry": {"type": "Polygon", "coordinates": _polygon(-171, -15, -168, -10)}
+    }
+    assert _filter_bbox(feature, BBox(175, -20, 195, -5), "contains", True)
+    assert not _filter_bbox(feature, BBox(175, -20, 185, -5), "intersects", True)
 
 
 @pytest.mark.network

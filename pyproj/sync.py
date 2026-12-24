@@ -97,10 +97,19 @@ def _filter_bbox(
                 return False
             geom_bbox.west = -float("inf")
             geom_bbox.east = float("inf")
-        elif geom_bbox.east > 180 and bbox.west < -180:
-            geom_bbox.west -= 360
-            geom_bbox.east -= 360
-        return getattr(bbox, spatial_test)(geom_bbox)
+        # Either bounding box can extend past 180 degrees when it crosses
+        # the antimeridian, so also compare them a full turn apart.
+        return any(
+            getattr(bbox, spatial_test)(
+                BBox(
+                    west=geom_bbox.west + shift,
+                    south=geom_bbox.south,
+                    east=geom_bbox.east + shift,
+                    north=geom_bbox.north,
+                )
+            )
+            for shift in (0, -360, 360)
+        )
     return False
 
 
