@@ -472,7 +472,7 @@ Calculate the geodesic length of a shapely geometry (See: :meth:`pyproj.Geod.geo
 
     >>> from pyproj import Geod
     >>> from shapely.geometry import Point, LineString
-    >>> line_string = LineString([Point(1, 2), Point(3, 4)]))
+    >>> line_string = LineString([Point(1, 2), Point(3, 4)])
     >>> geod = Geod(ellps="WGS84")
     >>> total_length = geod.geometry_length(line_string)
     >>> f"{total_length:.3f}"
@@ -497,7 +497,9 @@ Calculate the geodesic area and perimeter of a polygon (See: :meth:`pyproj.Geod.
     '13376856682207.406 14710425.407'
 
 
-Calculate the geodesic area and perimeter of a shapely polygon (See: :meth:`pyproj.Geod.geometry_area_perimeter`):
+Calculate the geodesic area and perimeter of a shapely polygon (See: :meth:`pyproj.Geod.geometry_area_perimeter`).
+The exterior ring is clockwise, so the signed area is negative. The hole is
+counterclockwise so its area is subtracted from the exterior area magnitude:
 
 
 .. code:: python
@@ -506,10 +508,10 @@ Calculate the geodesic area and perimeter of a shapely polygon (See: :meth:`pypr
     >>> from shapely.geometry import LineString, Point, Polygon
     >>> geod = Geod('+a=6378137 +f=0.0033528106647475126')
     >>> poly_area, poly_perimeter = geod.geometry_area_perimeter(
-            Polygon(
-                LineString([Point(1, 1), Point(1, 10), Point(10, 10), Point(10, 1)]),
-                holes=[LineString([Point(1, 2), Point(3, 4), Point(5, 2)])],
-            )
-        )
+    ...     Polygon(
+    ...         LineString([Point(1, 1), Point(1, 10), Point(10, 10), Point(10, 1)]),
+    ...         holes=[LineString([Point(1, 2), Point(5, 2), Point(3, 4)])],
+    ...     )
+    ... )
     >>> f"{poly_area:.3f} {poly_perimeter:.3f}"
     '-944373881400.339 3979008.036'
