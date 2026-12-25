@@ -6,6 +6,18 @@ Coordinate Systems
 CoordinateSystem
 ------------------------
 
+A coordinate system's WKT describes the axes of a CRS, but it is a fragment
+of the complete CRS WKT. Use PROJJSON when saving and restoring a standalone
+coordinate system:
+
+.. code-block:: python
+
+    from pyproj import CRS
+    from pyproj.crs import CoordinateSystem
+
+    coordinate_system = CRS.from_epsg(4326).coordinate_system
+    restored = CoordinateSystem.from_json(coordinate_system.to_json())
+
 .. autoclass:: pyproj.crs.CoordinateSystem
     :members:
     :inherited-members:
