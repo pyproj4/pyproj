@@ -72,6 +72,15 @@ class AreaOfUse(NamedTuple):
         return f"- name: {self.name}\n- bounds: {self.bounds}"
 
 
+def _lon_ranges(
+    bbox: Union["BBox", AreaOfUse],
+) -> tuple[tuple[float, float], ...]:
+    # west > east means the box crosses the antimeridian
+    if bbox.west > bbox.east:
+        return ((bbox.west, 180.0), (-180.0, bbox.east))
+    return ((bbox.west, bbox.east),)
+
+
 @dataclass
 class BBox:
     """
@@ -113,10 +122,13 @@ class BBox:
             True if this BBox intersects the other bbox.
         """
         return (
-            self.west < other.east
-            and other.west < self.east
-            and self.south < other.north
+            self.south < other.north
             and other.south < self.north
+            and any(
+                west < other_east and other_west < east
+                for west, east in _lon_ranges(self)
+                for other_west, other_east in _lon_ranges(other)
+            )
         )
 
     def contains(self, other: Union["BBox", AreaOfUse]) -> bool:
@@ -132,8 +144,13 @@ class BBox:
             True if this BBox contains the other bbox.
         """
         return (
-            other.west >= self.west
-            and other.east <= self.east
-            and other.south >= self.south
+            other.south >= self.south
             and other.north <= self.north
+            and all(
+                any(
+                    other_west >= west and other_east <= east
+                    for west, east in _lon_ranges(self)
+                )
+                for other_west, other_east in _lon_ranges(other)
+            )
         )

@@ -25,6 +25,19 @@ def test_not_intersects():
     assert not BBox(1, 1, 4, 4).intersects(BBox(10, 10, 20, 20))
 
 
+@pytest.mark.parametrize("inside", [BBox(150, 0, 160, 10), BBox(-170, 0, -160, 10)])
+def test_antimeridian(inside):
+    crossing = BBox(98.69, -60, -68, 66.67)
+    assert crossing.intersects(inside)
+    assert inside.intersects(crossing)
+    assert crossing.contains(inside)
+    assert not inside.contains(crossing)
+    assert not crossing.intersects(BBox(-60, 0, 90, 10))
+    assert BBox(170, 0, -170, 10).intersects(BBox(175, 5, -175, 15))
+    assert crossing.contains(BBox(170, 0, -170, 10))
+    assert BBox(-180, -90, 180, 90).contains(crossing)
+
+
 @pytest.mark.parametrize("aoi_class", [AreaOfInterest, BBox])
 @pytest.mark.parametrize(
     "input",
