@@ -3,6 +3,7 @@ Change Log
 
 Latest
 ------
+- BUG: Find grids that cross the antimeridian in :func:`pyproj.sync.get_transform_grid_list` when ``bbox`` is on the other side of it
 - BUG: Fix ``str()`` of :class:`pyproj._crs.Param` raising ``AttributeError``
 - BUG: Omit the grid mapping when the scale factor of a Lambert Conic Conformal (1SP) projection is not 1 (issue #1674)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)
