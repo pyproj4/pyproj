@@ -511,9 +511,14 @@ class CRS:
         """
         if self.ellipsoid is None:
             return None
+        if self.ellipsoid.is_semi_minor_computed and self.ellipsoid.inverse_flattening:
+            # b was derived from rf, so rf is the defining parameter
+            return Geod(
+                a=self.ellipsoid.semi_major_metre,
+                rf=self.ellipsoid.inverse_flattening,
+            )
         return Geod(
             a=self.ellipsoid.semi_major_metre,
-            rf=self.ellipsoid.inverse_flattening,
             b=self.ellipsoid.semi_minor_metre,
         )
 
