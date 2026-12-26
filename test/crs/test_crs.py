@@ -1306,23 +1306,19 @@ def test_geodetic_crs():
 
 
 @pytest.mark.parametrize(
-    "crs_input, ellps",
+    "crs_input, expected",
     [
-        ("EPSG:4326", "WGS84"),  # a + rf
-        ("EPSG:4269", "GRS80"),  # a + rf
-        ("EPSG:4267", "clrk66"),  # a + b
-        ("+proj=longlat +R=6371000", "sphere"),  # a only
+        ("EPSG:4326", Geod(ellps="WGS84")),  # a + rf
+        ("EPSG:4269", Geod(ellps="GRS80")),  # a + rf
+        ("EPSG:4267", Geod(ellps="clrk66")),  # a + b
+        ("IAU_2015:19901", Geod(a=2440530.0, b=2438260.0)),  # a + b
+        ("+proj=longlat +R=6371000", Geod(a=6371000)),  # sphere
     ],
 )
-def test_get_geod(crs_input, ellps):
+def test_get_geod(crs_input, expected):
     geod = CRS(crs_input).get_geod()
-    if ellps == "sphere":
-        assert geod.sphere
-        assert geod.a == geod.b == 6371000
-        assert geod.f == 0
-    else:
-        assert geod == Geod(ellps=ellps)
-        assert geod.f == Geod(ellps=ellps).f
+    assert geod == expected
+    assert (geod.a, geod.b, geod.f) == (expected.a, expected.b, expected.f)
 
 
 def test_itrf_init():
