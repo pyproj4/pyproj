@@ -7,7 +7,7 @@ import numpy
 import pytest
 
 import pyproj
-from pyproj import CRS
+from pyproj import CRS, Geod
 from pyproj._crs import AuthorityMatchInfo
 from pyproj.crs import (
     CoordinateOperation,
@@ -1303,6 +1303,22 @@ def test_to_proj4_enum__invalid():
 def test_geodetic_crs():
     cc = CRS("epsg:3004")
     assert cc.geodetic_crs.to_epsg() == 4265
+
+
+@pytest.mark.parametrize(
+    "crs_input, expected",
+    [
+        ("EPSG:4326", Geod(ellps="WGS84")),  # a + rf
+        ("EPSG:4269", Geod(ellps="GRS80")),  # a + rf
+        ("EPSG:4267", Geod(ellps="clrk66")),  # a + b
+        ("IAU_2015:19901", Geod(a=2440530.0, b=2438260.0)),  # a + b
+        ("+proj=longlat +R=6371000", Geod(a=6371000)),  # sphere
+    ],
+)
+def test_get_geod(crs_input, expected):
+    geod = CRS(crs_input).get_geod()
+    assert geod == expected
+    assert (geod.a, geod.b, geod.f) == (expected.a, expected.b, expected.f)
 
 
 def test_itrf_init():

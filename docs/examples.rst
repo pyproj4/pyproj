@@ -446,7 +446,7 @@ ellipsoid name as well as deriving one using a :class:`pyproj.crs.CRS`.
     Geod(ellps='clrk66')
     >>> geod_wgs84 = CRS("EPSG:4326").get_geod()
     >>> geod_wgs84
-    Geod('+a=6378137 +f=0.0033528106647475126')
+    Geod(ellps='WGS84')
 
 
 Geodesic line length
