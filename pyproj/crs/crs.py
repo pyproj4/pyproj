@@ -35,6 +35,7 @@ from pyproj.crs._cf1x8 import (
 )
 from pyproj.crs.coordinate_operation import ToWGS84Transformation
 from pyproj.crs.coordinate_system import Cartesian2DCS, Ellipsoidal2DCS, VerticalCS
+from pyproj.crs.enums import DatumType
 from pyproj.enums import ProjVersion, WktVersion
 from pyproj.exceptions import CRSError
 from pyproj.geod import Geod
@@ -48,6 +49,17 @@ _RE_PROJ_PARAM = re.compile(
     \s*?            # consume remaining whitespace, if any
 """,
     re.X,
+)
+
+_CF_GEOID_DATUM_NAMES = frozenset(
+    {
+        "egm84 geoid",
+        "egm96 geoid",
+        "egm2008 geoid",
+        "indonesian geoid 2020 version 1",
+        "indonesian geoid 2020 version 2",
+        "wgs 1984 geoid",
+    }
 )
 
 
@@ -617,6 +629,18 @@ class CRS:
 
         return proj_dict
 
+    def _cf_vertical_datum(self) -> tuple[str, str] | None:
+        if not self.datum:
+            return None
+        name = self.datum.name
+        normalized = name.casefold().replace("_", " ")
+        if normalized in {"unknown", "undefined"} or normalized.startswith("unknown "):
+            return None
+        model = self.to_json_dict().get("geoid_model", {}).get("name", "")
+        if normalized in _CF_GEOID_DATUM_NAMES or name.casefold() == model.casefold():
+            return "geoid_name", name
+        return "geopotential_datum_name", name
+
     def to_cf(
         self,
         wkt_version: WktVersion | str = WktVersion.WKT2_2019,
@@ -673,11 +697,10 @@ class CRS:
 
         # handle vertical CRS
         if self.is_vertical:
-            vert_json = self.to_json_dict()
-            if "geoid_model" in vert_json:
-                cf_dict["geoid_name"] = vert_json["geoid_model"]["name"]
-            if self.datum:
-                cf_dict["geopotential_datum_name"] = self.datum.name
+            vertical_crs = self.source_crs if self.is_bound else self
+            if vertical_crs and (vertical_datum := vertical_crs._cf_vertical_datum()):
+                key, name = vertical_datum
+                cf_dict[key] = name
             return cf_dict
 
         # write out datum parameters
@@ -798,6 +821,37 @@ class CRS:
         if grid_mapping_name is None:
             raise CRSError("CF projection parameters missing 'grid_mapping_name'")
 
+        def with_vertical_crs(horizontal_crs: CRS) -> CRS:
+            geoid_name = in_cf.get("geoid_name")
+            # Older pyproj versions could export both attributes.
+            name = in_cf.get("geopotential_datum_name", geoid_name)
+            if name is None:
+                return horizontal_crs
+
+            try:
+                vertical_datum = Datum.from_name(
+                    name, datum_type=DatumType.VERTICAL_REFERENCE_FRAME
+                )
+            except CRSError:
+                vertical_datum = Datum.from_json_dict(
+                    {"type": "VerticalReferenceFrame", "name": name}
+                )
+            if (
+                "geopotential_datum_name" not in in_cf
+                and name.casefold().replace("_", " ") in _CF_GEOID_DATUM_NAMES
+            ):
+                geoid_name = None
+
+            vertical_crs = VerticalCRS(
+                name="undefined",
+                datum=vertical_datum,
+                geoid_model=geoid_name,
+                vertical_cs=vertical_cs,
+            )
+            return CompoundCRS(
+                name="undefined", components=[horizontal_crs, vertical_crs]
+            )
+
         # build datum if possible
         datum = _horizontal_datum_from_params(in_cf)
 
@@ -827,12 +881,14 @@ class CRS:
         else:
             geographic_crs = GeographicCRS(ellipsoidal_cs=ellipsoidal_cs)
         if grid_mapping_name == "latitude_longitude":
-            return geographic_crs
+            return with_vertical_crs(geographic_crs)
         if geographic_conversion_method is not None:
-            return DerivedGeographicCRS(
-                base_crs=geographic_crs,
-                conversion=geographic_conversion_method(in_cf),
-                ellipsoidal_cs=ellipsoidal_cs,
+            return with_vertical_crs(
+                DerivedGeographicCRS(
+                    base_crs=geographic_crs,
+                    conversion=geographic_conversion_method(in_cf),
+                    ellipsoidal_cs=ellipsoidal_cs,
+                )
             )
 
         # build projected CRS
@@ -859,21 +915,7 @@ class CRS:
                     projected_crs.geodetic_crs, *_try_list_if_string(in_cf["towgs84"])
                 ),
             )
-        if "geopotential_datum_name" not in in_cf:
-            return bound_crs or projected_crs
-
-        # build Vertical CRS
-        vertical_crs = VerticalCRS(
-            name="undefined",
-            datum=in_cf["geopotential_datum_name"],
-            geoid_model=in_cf.get("geoid_name"),
-            vertical_cs=vertical_cs,
-        )
-
-        # build compound CRS
-        return CompoundCRS(
-            name="undefined", components=[bound_crs or projected_crs, vertical_crs]
-        )
+        return with_vertical_crs(bound_crs or projected_crs)
 
     def cs_to_cf(self) -> list[dict]:
         """
@@ -926,12 +968,29 @@ class CRS:
             cf_axis_list.extend(
                 self.coordinate_system.to_cf(rotated_pole=rotated_pole(self))
             )
-        elif self.is_bound and self.source_crs and self.source_crs.coordinate_system:
-            cf_axis_list.extend(
-                self.source_crs.coordinate_system.to_cf(
-                    rotated_pole=rotated_pole(self.source_crs)
-                )
-            )
+            if (
+                self.is_vertical
+                and "standard_name" not in cf_axis_list[-1]
+                and (vertical_datum := self._cf_vertical_datum())
+            ):
+                datum_key, datum_name = vertical_datum
+                cf_axis = cf_axis_list[-1]
+                names = {}
+                if datum_key == "geoid_name":
+                    names = {"up": "altitude", "down": "depth_below_geoid"}
+                elif datum_name.casefold() == "mean sea level":
+                    names = {"up": "height_above_mean_sea_level", "down": "depth"}
+                elif datum_name.casefold() in {
+                    "helsinki 1960",
+                    "normaal amsterdams peil",
+                    "north american vertical datum 1988",
+                    "ordnance datum newlyn",
+                }:
+                    names = {"up": "height_above_geopotential_datum"}
+                if standard_name := names.get(cf_axis["positive"]):
+                    cf_axis["standard_name"] = standard_name
+        elif self.is_bound and self.source_crs:
+            return self.source_crs.cs_to_cf()
         else:
             for sub_crs in self.sub_crs_list:
                 cf_axis_list.extend(sub_crs.cs_to_cf())
