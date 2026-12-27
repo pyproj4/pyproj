@@ -30,6 +30,8 @@ from pyproj.crs._cf1x8 import (
     _GRID_MAPPING_NAME_MAP,
     _INVERSE_GEOGRAPHIC_GRID_MAPPING_NAME_MAP,
     _INVERSE_GRID_MAPPING_NAME_MAP,
+    _cf_conversion_with_offset_units,
+    _cf_export_linear_units,
     _horizontal_datum_from_params,
     _try_list_if_string,
 )
@@ -741,11 +743,13 @@ class CRS:
 
             return {"crs_wkt": cf_dict["crs_wkt"]}
 
-        cf_dict.update(
-            _INVERSE_GRID_MAPPING_NAME_MAP[coordinate_operation_name](
-                coordinate_operation
-            )
+        cf_projection = _INVERSE_GRID_MAPPING_NAME_MAP[coordinate_operation_name](
+            coordinate_operation
         )
+        _cf_export_linear_units(
+            cf_projection, coordinate_operation, self.coordinate_system
+        )
+        cf_dict.update(cf_projection)
         return cf_dict
 
     @staticmethod
@@ -842,9 +846,13 @@ class CRS:
             raise CRSError(
                 f"Unsupported grid mapping name: {grid_mapping_name}"
             ) from None
+        conversion = conversion_method(in_cf)
+        if cartesian_cs:
+            cartesian_cs = CoordinateSystem.from_user_input(cartesian_cs)
+            conversion = _cf_conversion_with_offset_units(conversion, cartesian_cs)
         projected_crs = ProjectedCRS(
             name=in_cf.get("projected_crs_name", "undefined"),
-            conversion=conversion_method(in_cf),
+            conversion=conversion,
             geodetic_crs=geographic_crs,
             cartesian_cs=cartesian_cs,
         )

@@ -154,7 +154,15 @@ However, the units are instead `US_Survey_Foot`::
     ...
 
 
-In this case, you will need to get the unit conversion factor:
+In CF, ``false_easting`` uses the units of the X coordinate variable and
+``false_northing`` uses the units of the Y coordinate variable. In this
+example both offsets are in US survey feet. Ellipsoid axes, the Earth
+radius, and the perspective point height are in metres. See
+`CF 1.8 Appendix F <https://cfconventions.org/Data/cf-conventions/cf-conventions-1.8/cf-conventions.html#appendix-grid-mappings>`_.
+If no Cartesian coordinate system is supplied, the projected axes default
+to metres.
+
+To define the axes in US survey feet, obtain the unit conversion factor:
 
 https://github.com/SciTools/cf-units
 
@@ -193,3 +201,10 @@ https://github.com/SciTools/cf-units
         },
         cartesian_cs=cartesian_cs,
     )
+
+Older pyproj exports could write offsets in the conversion parameter units.
+Keep the original ``crs_wkt`` (or ``spatial_ref``) when reading those files
+and export the CRS again to get offsets in the coordinate variable units.
+If the WKT was dropped, use the original CRS or independently verify the
+original parameter units before converting the offsets. The grid mapping
+attributes alone do not indicate which interpretation the writer used.

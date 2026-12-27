@@ -3,8 +3,8 @@ import pytest
 from numpy.testing import assert_almost_equal
 from packaging import version
 
-from pyproj import CRS
-from pyproj.crs import ProjectedCRS
+from pyproj import CRS, Transformer
+from pyproj.crs import CompoundCRS, ProjectedCRS
 from pyproj.crs._cf1x8 import _try_list_if_string
 from pyproj.crs.coordinate_operation import (
     LambertAzimuthalEqualAreaConversion,
@@ -15,6 +15,7 @@ from pyproj.crs.coordinate_operation import (
     PolarStereographicBConversion,
     SinusoidalConversion,
     StereographicConversion,
+    TransverseMercatorConversion,
     VerticalPerspectiveConversion,
 )
 from pyproj.exceptions import CRSError
@@ -1697,6 +1698,140 @@ def test_cartesian_cs():
             "units": "0.3048 metre",
         },
     ]
+
+
+@pytest.mark.parametrize(
+    "projection",
+    [
+        "+proj=tmerc",
+        "+proj=lcc +lat_1=30 +lat_2=60",
+        "+proj=omerc +lonc=0 +alpha=35 +gamma=90",
+    ],
+)
+@pytest.mark.parametrize("wrappers", ["plain", "bound", "compound", "both"])
+def test_cf_projected_offset_units(projection, wrappers):
+    proj = f"{projection} +x_0=300000 +y_0=-120000 +ellps=WGS84 +type=crs"
+    if wrappers in ("bound", "both"):
+        proj += " +towgs84=1,2,3"
+    source = CRS(proj)
+    if source.is_bound:
+        axes = source.source_crs.coordinate_system.to_json_dict()
+    else:
+        axes = source.coordinate_system.to_json_dict()
+    for axis in axes["axis"]:
+        axis["unit"] = {
+            "type": "LinearUnit",
+            "name": "kilometre",
+            "conversion_factor": 1000,
+        }
+    source_json = source.to_json_dict()
+    projected_json = source_json.get("source_crs", source_json)
+    projected_json["coordinate_system"] = axes
+    source = CRS(source_json)
+    if wrappers in ("compound", "both"):
+        source = CompoundCRS("test", components=[source, CRS(5703)])
+
+    cf = source.to_cf()
+    offsets = {key: cf[key] for key in ("false_easting", "false_northing")}
+    assert offsets == {"false_easting": 300, "false_northing": -120}
+    assert source.to_cf() == cf
+
+    without_wkt = cf.copy()
+    without_wkt.pop("crs_wkt")
+    reconstructed = CRS.from_cf(without_wkt, cartesian_cs=axes)
+    assert reconstructed.is_compound == source.is_compound
+    if source.is_compound:
+        source = source.sub_crs_list[0]
+        reconstructed = reconstructed.sub_crs_list[0]
+    assert reconstructed.is_bound == source.is_bound
+    if source.is_bound:
+        source = source.source_crs
+        reconstructed = reconstructed.source_crs
+    expected = Transformer.from_crs(source.geodetic_crs, source, always_xy=True)
+    actual = Transformer.from_crs(
+        reconstructed.geodetic_crs, reconstructed, always_xy=True
+    )
+    assert actual.transform(1, 10) == pytest.approx(expected.transform(1, 10))
+    assert without_wkt["false_easting"] == 300
+    assert without_wkt["false_northing"] == -120
+
+
+@pytest.mark.parametrize("code", [32631, 2263])
+def test_from_cf_offset_units_at_origin(code):
+    axes = CRS(code).coordinate_system
+    grid = {
+        "grid_mapping_name": "transverse_mercator",
+        "semi_major_axis": 6377563.396,
+        "inverse_flattening": 299.3249646,
+        "latitude_of_projection_origin": 49,
+        "longitude_of_central_meridian": -2,
+        "scale_factor_at_central_meridian": 0.9996012717,
+        "false_easting": 400000,
+        "false_northing": -100000,
+    }
+    crs = CRS.from_cf(grid, cartesian_cs=axes.to_json())
+    transformer = Transformer.from_crs(crs.geodetic_crs, crs, always_xy=True)
+    assert transformer.transform(-2, 49) == pytest.approx((400000, -100000))
+    assert crs.ellipsoid.semi_major_metre == grid["semi_major_axis"]
+    assert CRS.from_cf(grid, cartesian_cs=axes) == crs
+    assert grid["false_easting"] == 400000
+    assert grid["false_northing"] == -100000
+
+
+def test_cf_offset_units_northing_first():
+    axes = CRS(2263).coordinate_system.to_json_dict()
+    axes["axis"][1]["unit"] = "metre"
+    axes["axis"].reverse()
+    source = ProjectedCRS(
+        conversion=TransverseMercatorConversion(
+            false_easting=300000, false_northing=-100000
+        ),
+        cartesian_cs=axes,
+    )
+    cf = source.to_cf()
+    assert cf.pop("false_easting") == pytest.approx(984250)
+    assert cf.pop("false_northing") == -100000
+    cf.pop("crs_wkt")
+    crs = CRS.from_cf(
+        dict(cf, false_easting=984250, false_northing=-100000), cartesian_cs=axes
+    )
+    offsets_metre = [
+        param.value * param.unit_conversion_factor
+        for param in crs.coordinate_operation.params[-2:]
+    ]
+    assert offsets_metre == pytest.approx([300000, -100000])
+
+
+@pytest.mark.parametrize("projection", ["geos", "nsper"])
+def test_cf_perspective_height_in_metres(projection):
+    crs = CRS(f"+proj={projection} +h=35785831 +x_0=300000 +units=us-ft +type=crs")
+    cf = crs.to_cf()
+    assert cf["perspective_point_height"] == pytest.approx(35785831)
+    assert cf["false_easting"] == 984250
+    cf.pop("crs_wkt")
+    rebuilt = CRS.from_cf(cf, cartesian_cs=crs.coordinate_system)
+    assert rebuilt.to_cf()["perspective_point_height"] == pytest.approx(35785831)
+
+
+@pytest.mark.parametrize("wkt_key", ["crs_wkt", "spatial_ref"])
+def test_from_cf_legacy_offsets_with_wkt(wkt_key):
+    crs = CRS(2263)
+    legacy = {
+        wkt_key: crs.to_wkt(),
+        "grid_mapping_name": "lambert_conformal_conic",
+        "false_easting": 300000,
+        "false_northing": 0,
+    }
+    assert CRS.from_cf(legacy, cartesian_cs=CRS(32631).coordinate_system) == crs
+
+
+@pytest.mark.parametrize(
+    ("false_easting", "axis_crs"), [("400000", 2263), (400000, 5703)]
+)
+def test_from_cf_preserves_offset_and_axis_validation(false_easting, axis_crs):
+    cf = {"grid_mapping_name": "transverse_mercator", "false_easting": false_easting}
+    with pytest.raises(CRSError):
+        CRS.from_cf(cf, cartesian_cs=CRS(axis_crs).coordinate_system)
 
 
 def test_ellipsoidal_cs():
