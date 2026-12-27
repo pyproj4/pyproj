@@ -3,6 +3,7 @@ Change Log
 
 Latest
 ------
+- BUG: Use projected coordinate variable units for CF false easting and northing
 - BUG: Fix ``str()`` of :class:`pyproj._crs.Param` raising ``AttributeError``
 - BUG: Omit the grid mapping when the scale factor of a Lambert Conic Conformal (1SP) projection is not 1 (issue #1674)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)

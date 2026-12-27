@@ -373,6 +373,58 @@ def _to_dict(operation):
     return param_dict
 
 
+_CF_LINEAR_NAMES = {
+    "false easting": "false_easting",
+    "easting at false origin": "false_easting",
+    "easting at projection centre": "false_easting",
+    "false northing": "false_northing",
+    "northing at false origin": "false_northing",
+    "northing at projection centre": "false_northing",
+    "satellite height": "perspective_point_height",
+    "viewpoint height": "perspective_point_height",
+}
+
+
+def _cf_offset_axes(coordinate_system):
+    x_axis, y_axis = coordinate_system.axis_list[:2]
+    if x_axis.direction in ("north", "south") and (
+        y_axis.direction in ("east", "west")
+        or x_axis.name.lower() in ("northing", "southing")
+    ):
+        x_axis, y_axis = y_axis, x_axis
+    return {"false_easting": x_axis, "false_northing": y_axis}
+
+
+def _cf_conversion_with_offset_units(conversion, coordinate_system):
+    if coordinate_system.name != "cartesian":
+        return conversion
+    axes = _cf_offset_axes(coordinate_system)
+    if all(axis.unit_conversion_factor == 1 for axis in axes.values()):
+        return conversion
+    conversion_json = conversion.to_json_dict()
+    for param in conversion_json["parameters"]:
+        axis = axes.get(_CF_LINEAR_NAMES.get(param["name"].lower()))
+        if axis is not None and axis.unit_conversion_factor != 1:
+            param["unit"] = {
+                "type": "LinearUnit",
+                "name": axis.unit_name,
+                "conversion_factor": axis.unit_conversion_factor,
+            }
+    return conversion_json
+
+
+def _cf_export_linear_units(cf_params, conversion, coordinate_system):
+    axes = _cf_offset_axes(coordinate_system)
+    for param in conversion.params:
+        cf_name = _CF_LINEAR_NAMES.get(param.name.lower())
+        if cf_name not in cf_params:
+            continue
+        axis = axes.get(cf_name)
+        factor = 1 if axis is None else axis.unit_conversion_factor
+        if param.unit_conversion_factor != factor:
+            cf_params[cf_name] = param.value * (param.unit_conversion_factor / factor)
+
+
 def _albers_conical_equal_area__to_cf(conversion):
     """
     http://cfconventions.org/cf-conventions/cf-conventions.html#_albers_equal_area
