@@ -544,6 +544,22 @@ def test_line_lengths__radians():
     assert_almost_equal(line_lengths, [5426061.32197463], decimal=3)
 
 
+@pytest.mark.parametrize("shape", [(1, 4), (2, 2), (4, 1)])
+@pytest.mark.parametrize("radians", [False, True])
+def test_line_lengths__multidimensional(shape, radians):
+    geod = Geod(ellps="WGS84")
+    lons = numpy.array([0.0, 1.0, 3.0, 6.0]).reshape(shape)
+    if radians:
+        lons = numpy.deg2rad(lons)
+    lats = numpy.zeros_like(lons)
+    lengths = geod.line_lengths(lons, lats, radians=radians)
+    expected = geod.a * numpy.deg2rad([1, 2, 3])
+    if shape == (4, 1):
+        expected = expected[:, None]
+    assert_almost_equal(lengths, expected)
+    assert_almost_equal(lengths.sum(), geod.line_length(lons, lats, radians=radians))
+
+
 def test_polygon_area_perimeter__single_point():
     geod = Geod(ellps="WGS84")
     area, perimeter = geod.polygon_area_perimeter(1, 1)

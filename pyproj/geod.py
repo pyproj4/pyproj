@@ -908,12 +908,16 @@ class Geod(_Geod):
         Returns
         -------
         array, :class:`numpy.ndarray`, list, tuple, or scalar:
-            The total length of the line (meters).
+            Distances between consecutive points in meters. Multidimensional
+            arrays are treated as one line in C order.
         """
         # process inputs, making copies that support buffer API.
         inx, x_data_type = _copytobuffer(lons)
         iny = _copytobuffer(lats)[0]
         self._line_length(inx, iny, radians=radians)
+        # Only the last element of the distance buffer is unused.
+        if hasattr(inx, "size") and inx.size > len(inx):
+            inx = inx.ravel()
         line_lengths = _convertback(x_data_type, inx)
         return line_lengths if x_data_type == DataType.FLOAT else line_lengths[:-1]
 
