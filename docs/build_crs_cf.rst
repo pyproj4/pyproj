@@ -66,6 +66,17 @@ Contents of `cf_coordinate_system`::
     'units': 'degrees_east',
     'axis': 'X'}]
 
+For a gravity-related vertical CRS, the coordinate's ``standard_name`` refers to
+its vertical datum. For example, EGM96 height uses ``altitude`` with
+``geoid_name`` in the grid mapping, and NAVD88 height uses
+``height_above_geopotential_datum`` with ``geopotential_datum_name``.
+For tidal or unrecognized height references, the axis omits ``standard_name``.
+See the `CF standard name table
+<https://cfconventions.org/Data/cf-standard-names/current/build/cf-standard-name-table.html>`_
+and `CF 1.8 Appendix F
+<https://cfconventions.org/Data/cf-conventions/cf-conventions-1.8/cf-conventions.html#grid-mappings-and-projections>`_.
+A vertical coordinate system on its own supplies ``units``, ``positive``, and
+``axis`` without a datum-specific ``standard_name``.
 
 Importing CRS from CF
 ----------------------
@@ -77,6 +88,14 @@ of your projection.
 
 .. note:: If the CF `crs_wkt` attribute is available, the coordinate system is
           inside of the WKT and can be used to create the CRS in a single step.
+
+With either ``geoid_name`` or ``geopotential_datum_name``,
+:meth:`pyproj.crs.CRS.from_cf` can reconstruct a vertical CRS alongside the
+horizontal CRS from the grid mapping. Names not found in the PROJ database
+are retained as custom vertical datums. Supply ``vertical_cs`` for depth axes
+or non-default vertical units when importing without WKT. Keep ``crs_wkt``
+to retain details such as a geoid model attached to a different vertical datum
+or a bound CRS transformation.
 
 .. warning:: If building from grid mapping, be mindful of the axis order. https://github.com/cf-convention/cf-conventions/pull/224
 

@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import Any, NamedTuple, Optional
 
-from pyproj.crs.enums import CoordinateOperationType
+from pyproj.crs.enums import CoordinateOperationType, DatumType
 from pyproj.enums import ProjVersion, WktVersion
 
 class Axis:
@@ -97,7 +97,11 @@ class Datum(_CRSParts):
     @staticmethod
     def from_json(datum_json_str: str) -> Datum: ...
     @staticmethod
-    def from_name(datum_name: str, auth_name: str | None = None) -> Datum: ...
+    def from_name(
+        datum_name: str,
+        auth_name: str | None = None,
+        datum_type: DatumType | str | None = None,
+    ) -> Datum: ...
 
 class CoordinateSystem(_CRSParts):
     def __init__(self) -> None: ...

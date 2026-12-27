@@ -244,27 +244,28 @@ def test_cartesian2dcs_to_cf():
     ]
 
 
-def test_verticalcs_depth_to_cf():
-    vcs = VerticalCS(axis=VerticalCSAxis.DEPTH)
+@pytest.mark.parametrize(
+    "axis, units",
+    [
+        (VerticalCSAxis.DEPTH, "metre"),
+        (VerticalCSAxis.DEPTH_FT, "0.3048 metre"),
+        (VerticalCSAxis.DEPTH_US_FT, "0.304800609601219 metre"),
+        (VerticalCSAxis.GRAVITY_HEIGHT, "metre"),
+        (VerticalCSAxis.GRAVITY_HEIGHT_FT, "0.3048 metre"),
+        (VerticalCSAxis.GRAVITY_HEIGHT_US_FT, "0.304800609601219 metre"),
+        (VerticalCSAxis.UP, "metre"),
+        (VerticalCSAxis.UP_FT, "0.3048 metre"),
+        (VerticalCSAxis.UP_US_FT, "0.304800609601219 metre"),
+    ],
+)
+def test_verticalcs_to_cf_without_datum(axis, units):
+    vcs = VerticalCS(axis=axis)
+    info = vcs.axis_list[0]
     assert vcs.to_cf() == [
         {
-            "standard_name": "height_above_reference_ellipsoid",
-            "long_name": "Depth",
-            "units": "metre",
-            "positive": "down",
-            "axis": "Z",
-        }
-    ]
-
-
-def test_verticalcs_height_to_cf():
-    vcs = VerticalCS(axis=VerticalCSAxis.GRAVITY_HEIGHT_US_FT)
-    assert vcs.to_cf() == [
-        {
-            "standard_name": "height_above_reference_ellipsoid",
-            "long_name": "Gravity-related height",
-            "units": "0.304800609601219 metre",
-            "positive": "up",
+            "long_name": info.name,
+            "units": units,
+            "positive": info.direction,
             "axis": "Z",
         }
     ]

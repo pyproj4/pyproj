@@ -769,13 +769,15 @@ cdef class CoordinateSystem(_CRSParts):
                         ))
         elif self.name == "vertical":
             for axis in axis_list:
-                cf_params.append(dict(
-                    standard_name="height_above_reference_ellipsoid",
+                cf_axis = dict(
                     long_name=axis["name"],
                     units=get_linear_unit(axis),
                     positive=axis["direction"],
                     axis="Z",
-                ))
+                )
+                if axis["name"].casefold() == "ellipsoidal height":
+                    cf_axis["standard_name"] = "height_above_reference_ellipsoid"
+                cf_params.append(cf_axis)
 
         return cf_params
 

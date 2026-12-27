@@ -4,7 +4,7 @@ from numpy.testing import assert_almost_equal
 from packaging import version
 
 from pyproj import CRS
-from pyproj.crs import ProjectedCRS
+from pyproj.crs import ProjectedCRS, VerticalCRS
 from pyproj.crs._cf1x8 import _try_list_if_string
 from pyproj.crs.coordinate_operation import (
     LambertAzimuthalEqualAreaConversion,
@@ -17,6 +17,8 @@ from pyproj.crs.coordinate_operation import (
     StereographicConversion,
     VerticalPerspectiveConversion,
 )
+from pyproj.crs.coordinate_system import VerticalCS
+from pyproj.crs.enums import VerticalCSAxis
 from pyproj.exceptions import CRSError
 from test.conftest import PROJ_LOOSE_VERSION
 
@@ -1037,13 +1039,171 @@ def test_export_compound_crs():
             "units": "metre",
         },
         {
-            "standard_name": "height_above_reference_ellipsoid",
+            "standard_name": "height_above_geopotential_datum",
             "long_name": "Gravity-related height",
             "units": "metre",
             "positive": "up",
             "axis": "Z",
         },
     ]
+
+
+@pytest.mark.parametrize(
+    "crs_input, standard_name, datum_key, datum_name",
+    [
+        (5773, "altitude", "geoid_name", "EGM96 geoid"),
+        (3855, "altitude", "geoid_name", "EGM2008 geoid"),
+        (9707, "altitude", "geoid_name", "EGM96 geoid"),
+        (9518, "altitude", "geoid_name", "EGM2008 geoid"),
+        (
+            "EPSG:26915+6360",
+            "height_above_geopotential_datum",
+            "geopotential_datum_name",
+            "North American Vertical Datum 1988",
+        ),
+        (
+            5714,
+            "height_above_mean_sea_level",
+            "geopotential_datum_name",
+            "Mean Sea Level",
+        ),
+        (5715, "depth", "geopotential_datum_name", "Mean Sea Level"),
+        ("EPSG:4326+5715", "depth", "geopotential_datum_name", "Mean Sea Level"),
+    ],
+)
+def test_cf_vertical_datum(crs_input, standard_name, datum_key, datum_name):
+    crs = CRS(crs_input)
+    cf = crs.to_cf()
+    axis = crs.cs_to_cf()[-1]
+    assert axis["standard_name"] == standard_name
+    assert cf[datum_key] == datum_name
+    assert {"geoid_name", "geopotential_datum_name"} & cf.keys() == {datum_key}
+    assert CRS.from_cf(cf).cs_to_cf()[-1] == axis
+    assert crs.to_cf() == cf
+    assert crs.cs_to_cf()[-1] == axis
+    if crs.is_compound:
+        cf.pop("crs_wkt")
+        vertical_cs = crs.sub_crs_list[-1].coordinate_system
+        restored = CRS.from_cf(cf, vertical_cs=vertical_cs)
+        assert restored.sub_crs_list[-1].datum == crs.sub_crs_list[-1].datum
+        assert restored.cs_to_cf()[-1] == axis
+
+
+@pytest.mark.parametrize(
+    "code, standard_name",
+    [(5773, "altitude"), (5703, "height_above_geopotential_datum")],
+)
+def test_cf_bound_vertical_datum(code, standard_name):
+    bound_json = (
+        CRS("+proj=longlat +datum=WGS84 +geoidgrids=egm96_15.gtx +type=crs")
+        .sub_crs_list[-1]
+        .to_json_dict()
+    )
+    source = CRS(code)
+    bound_json["source_crs"] = source.to_json_dict()
+    bound = CRS(bound_json)
+    assert bound.cs_to_cf() == source.cs_to_cf()
+    assert bound.cs_to_cf()[0]["standard_name"] == standard_name
+    cf = bound.to_cf()
+    assert CRS.from_cf(cf).source_crs.datum == source.datum
+    cf.pop("crs_wkt")
+    expected = source.to_cf()
+    expected.pop("crs_wkt")
+    assert cf == expected
+
+
+def test_cf_bound_ellipsoidal_height():
+    bound = CRS("+proj=longlat +ellps=WGS84 +towgs84=1,2,3 +vunits=m +type=crs")
+    assert bound.cs_to_cf() == bound.source_crs.cs_to_cf()
+    assert bound.cs_to_cf()[-1]["standard_name"] == "height_above_reference_ellipsoid"
+
+
+@pytest.mark.parametrize("code", ["ESRI:115700", "ESRI:115701"])
+def test_cf_standalone_ellipsoidal_height(code):
+    crs = CRS(code)
+    assert crs.cs_to_cf() == crs.coordinate_system.to_cf()
+    assert crs.cs_to_cf()[0]["standard_name"] == "height_above_reference_ellipsoid"
+
+
+def test_cf_rotated_grid_with_vertical_datum():
+    crs = CRS.from_cf(
+        {
+            "grid_mapping_name": "rotated_latitude_longitude",
+            "grid_north_pole_latitude": 32.5,
+            "grid_north_pole_longitude": 170,
+            "geoid_name": "EGM96 geoid",
+        }
+    )
+    assert crs.cs_to_cf()[0]["standard_name"] == "grid_longitude"
+    assert crs.sub_crs_list[-1].datum == CRS(5773).datum
+    assert crs.cs_to_cf()[-1]["standard_name"] == "altitude"
+
+
+@pytest.mark.parametrize("wkt_key", ["crs_wkt", "spatial_ref"])
+def test_cf_legacy_vertical_datum(wkt_key):
+    crs = CRS(9707)
+    cf = crs.to_cf()
+    cf[wkt_key] = cf.pop("crs_wkt")
+    cf.pop("geoid_name", None)
+    cf["geopotential_datum_name"] = "EGM96 geoid"
+    assert CRS.from_cf(cf) == crs
+    cf.pop(wkt_key)
+    assert CRS.from_cf(cf).sub_crs_list[-1].datum == crs.sub_crs_list[-1].datum
+
+
+def test_cf_custom_geoid_name():
+    cf = {"grid_mapping_name": "latitude_longitude", "geoid_name": "Example geoid"}
+    restored = CRS.from_cf(cf)
+    assert restored.sub_crs_list[-1].datum.name == cf["geoid_name"]
+    assert restored.to_cf()["geoid_name"] == cf["geoid_name"]
+    assert restored.cs_to_cf()[-1]["standard_name"] == "altitude"
+
+
+@pytest.mark.parametrize(
+    "mapping",
+    [
+        {"grid_mapping_name": "latitude_longitude"},
+        {
+            "grid_mapping_name": "rotated_latitude_longitude",
+            "grid_north_pole_latitude": 32.5,
+            "grid_north_pole_longitude": 170,
+        },
+        {"grid_mapping_name": "transverse_mercator"},
+    ],
+)
+@pytest.mark.parametrize(
+    "name", ["GEOID12B", "EGM 2008", "unknown", "Local Survey Datum"]
+)
+def test_cf_custom_geopotential_datum(mapping, name):
+    crs = CRS.from_cf({**mapping, "geopotential_datum_name": name})
+    horizontal, vertical = crs.sub_crs_list
+    assert horizontal.to_cf() == CRS.from_cf(mapping).to_cf()
+    assert vertical.datum.name == name
+    assert "geoid_model" not in vertical.to_json_dict()
+    assert "standard_name" not in crs.cs_to_cf()[-1]
+
+
+@pytest.mark.parametrize("code", [5829, 5868, 5872, 9675, "EPSG:4326+5868"])
+def test_cf_tidal_height(code):
+    crs = CRS(code)
+    axis = crs.cs_to_cf()[-1]
+    assert axis["positive"] == "up"
+    assert "standard_name" not in axis
+    assert CRS.from_cf(crs.to_cf()) == crs
+
+
+@pytest.mark.parametrize(
+    "code, standard_name", [(5773, "depth_below_geoid"), (5703, None)]
+)
+def test_cf_depth_datum(code, standard_name):
+    crs = VerticalCRS(
+        name="Depth",
+        datum=CRS(code).datum,
+        vertical_cs=VerticalCS(axis=VerticalCSAxis.DEPTH),
+    )
+    axis = crs.cs_to_cf()[0]
+    assert axis.get("standard_name") == standard_name
+    assert axis["positive"] == "down"
 
 
 def test_geoid_model_name():
@@ -1114,13 +1274,19 @@ def test_geoid_model_name():
         "longitude_of_central_meridian": -77.75,
         "false_easting": 600000.0,
         "false_northing": 0.0,
-        "geoid_name": "GEOID12B",
         "geopotential_datum_name": "North American Vertical Datum 1988",
     }
     cf_dict = crs.to_cf()
+    assert CRS.from_cf(cf_dict).sub_crs_list[-1].to_json_dict()["geoid_model"] == {
+        "name": "GEOID12B"
+    }
     assert cf_dict.pop("crs_wkt").startswith("COMPOUNDCRS[")
     assert cf_dict == expected_cf
     # test roundtrip
+    legacy_cf = {**cf_dict, "geoid_name": "GEOID12B"}
+    legacy_vertical = CRS.from_cf(legacy_cf).sub_crs_list[-1]
+    assert legacy_vertical.datum == crs.sub_crs_list[-1].datum
+    assert legacy_vertical.to_json_dict()["geoid_model"] == {"name": "GEOID12B"}
     _test_roundtrip(expected_cf, "COMPOUNDCRS[")
     assert crs.cs_to_cf() == [
         {
@@ -1136,7 +1302,7 @@ def test_geoid_model_name():
             "units": "metre",
         },
         {
-            "standard_name": "height_above_reference_ellipsoid",
+            "standard_name": "height_above_geopotential_datum",
             "long_name": "Gravity-related height",
             "units": "metre",
             "positive": "up",
@@ -1860,7 +2026,7 @@ def test_export_compound_crs_cs():
             "units": "0.3048 metre",
         },
         {
-            "standard_name": "height_above_reference_ellipsoid",
+            "standard_name": "height_above_geopotential_datum",
             "long_name": "Gravity-related height",
             "units": "0.3048 metre",
             "positive": "up",
