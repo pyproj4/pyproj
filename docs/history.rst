@@ -3,6 +3,7 @@ Change Log
 
 Latest
 ------
+- BUG: Give ``longitude_of_prime_meridian`` in degrees in :meth:`pyproj.crs.CRS.to_cf` for a CRS defined in grads (issue #1641)
 - BUG: Fix ``str()`` of :class:`pyproj._crs.Param` raising ``AttributeError``
 - BUG: Omit the grid mapping when the scale factor of a Lambert Conic Conformal (1SP) projection is not 1 (issue #1674)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)
