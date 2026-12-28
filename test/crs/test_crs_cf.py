@@ -2052,3 +2052,19 @@ def test_milisecond_temporal_crs__coordinate_system():
             "axis": "T",
         }
     ]
+
+
+def test_geographic_crs_in_grads__longitude_of_prime_meridian_in_degrees():
+    """CF gives the prime meridian in degrees, not the CRS's own unit.
+
+    EPSG:4807 (NTF (Paris)) is defined in grads and its Paris meridian is
+    2.5969213 grads, which EPSG:8903 gives as 2.33722917 degrees.
+    """
+    crs = CRS.from_epsg(4807)
+    assert crs.prime_meridian.unit_name == "grad"
+    assert crs.prime_meridian.longitude == pytest.approx(2.5969213)
+    cf_dict = crs.to_cf()
+    assert cf_dict["longitude_of_prime_meridian"] == pytest.approx(2.33722917)
+    assert cf_dict["prime_meridian_name"] == "Paris"
+    # the axes are already given in degrees, so the meridian matches them
+    assert crs.cs_to_cf()[0]["units"] == "degrees_north"

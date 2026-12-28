@@ -5,6 +5,7 @@ to the coordinate reference system (CRS) information.
 
 # pylint: disable=too-many-lines
 import json
+import math
 import re
 import threading
 import warnings
@@ -689,7 +690,13 @@ class CRS:
             )
             cf_dict["reference_ellipsoid_name"] = self.ellipsoid.name
         if self.prime_meridian:
-            cf_dict["longitude_of_prime_meridian"] = self.prime_meridian.longitude
+            # CF gives the prime meridian in degrees, whatever unit the CRS is
+            # defined in: EPSG:4807's Paris meridian is 2.5969213 grads, which
+            # is 2.33722917 degrees.
+            cf_dict["longitude_of_prime_meridian"] = math.degrees(
+                self.prime_meridian.longitude
+                * self.prime_meridian.unit_conversion_factor
+            )
             cf_dict["prime_meridian_name"] = self.prime_meridian.name
 
         # handle geographic CRS
