@@ -371,6 +371,36 @@ def test_geodesic_inv_intermediate__del_s_longer_than_line(
     assert_almost_equal(list(zip(res.lons, res.lats)), expected_lonlats)
 
 
+@pytest.mark.parametrize(
+    "flag, include_initial, include_terminus, expected_lons",
+    [
+        (GeodIntermediateFlag.NPTS_TRUNC, True, True, [0]),
+        (GeodIntermediateFlag.NPTS_ROUND, True, True, [0]),
+        (GeodIntermediateFlag.NPTS_CEIL, True, True, [0, 0.0898315]),
+        (GeodIntermediateFlag.NPTS_TRUNC, False, False, []),
+        (GeodIntermediateFlag.NPTS_ROUND, False, False, []),
+        (GeodIntermediateFlag.NPTS_CEIL, False, False, []),
+    ],
+)
+def test_geodesic_inv_intermediate__del_s_longer_than_line__no_recalc(
+    flag, include_initial, include_terminus, expected_lons
+):
+    geod = Geod(ellps="WGS84")
+    res = geod.inv_intermediate(
+        0,
+        0,
+        0.04,
+        0,
+        del_s=10_000,
+        initial_idx=int(not include_initial),
+        terminus_idx=int(not include_terminus),
+        flags=flag | GeodIntermediateFlag.DEL_S_NO_RECALC,
+    )
+    assert res.npts == len(expected_lons)
+    assert_almost_equal(res.del_s, 10_000)
+    assert_almost_equal(res.lons, expected_lons)
+
+
 @pytest.mark.parametrize("return_back_azimuth", [True, False])
 def test_geodesic_fwd_intermediate__numpy(return_back_azimuth):
     geod = Geod(ellps="clrk66")
