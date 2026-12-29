@@ -127,10 +127,7 @@ def _copytobuffer(xxx: Any, inplace: bool = False) -> tuple[Any, DataType]:
             # (array scalars don't support buffer API)
             return _copytobuffer_return_scalar(xxx)
         # Use C order when copying to handle arrays in fortran order
-        xxx = xxx.astype("d", order="C", copy=not inplace)
-        if inplace and not xxx.flags.writeable:
-            xxx = xxx.copy()
-        return xxx, DataType.ARRAY
+        return xxx.astype("d", order="C", copy=not inplace or not xxx.flags.writeable), DataType.ARRAY
     data_type = DataType.ARRAY
     if isinstance(xxx, array):
         if not inplace or xxx.typecode != "d":
