@@ -905,9 +905,9 @@ class Transformer:
             The direction of the transform.
             Default is :attr:`pyproj.enums.TransformDirection.FORWARD`.
         inplace: bool, default=False
-            If True, will attempt to write the results to the input array
-            instead of returning a new array. This will fail if the input
-            is not an array in C order with the double data type.
+            If True, will write the results to a writable input array
+            in C order with the double data type when possible. Otherwise,
+            a copy is used.
 
         Example
         --------

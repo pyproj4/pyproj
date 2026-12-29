@@ -284,9 +284,9 @@ class Geod(_Geod):
             If True, the input data is assumed to be in radians.
             Otherwise, the data is assumed to be in degrees.
         inplace: bool, default=False
-            If True, will attempt to write the results to the input array
-            instead of returning a new array. This will fail if the input
-            is not an array in C order with the double data type.
+            If True, will write the results to a writable input array
+            in C order with the double data type when possible. Otherwise,
+            a copy is used.
         return_back_azimuth: bool, default=True
             If True, the third return value will be the back azimuth,
             Otherwise, it will be the forward azimuth.
@@ -374,9 +374,9 @@ class Geod(_Geod):
             If True, the input data is assumed to be in radians.
             Otherwise, the data is assumed to be in degrees.
         inplace: bool, default=False
-            If True, will attempt to write the results to the input array
-            instead of returning a new array. This will fail if the input
-            is not an array in C order with the double data type.
+            If True, will write the results to a writable input array
+            in C order with the double data type when possible. Otherwise,
+            a copy is used.
         return_back_azimuth: bool, default=True
             If True, the second return value (azi21) will be the back azimuth
             (flipped 180 degrees), Otherwise, it will also be a forward azimuth.
