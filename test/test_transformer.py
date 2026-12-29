@@ -1713,6 +1713,21 @@ def test_transform__fortran_order(inplace):
     assert_array_equal(yyy, f_yyy)
 
 
+def test_transform_inplace_readonly_numpy():
+    transformer = Transformer.from_crs(4326, 3857, always_xy=True)
+    lons = numpy.array([-73.9857, -73.98, -73.95])
+    lons.setflags(write=False)
+    lats = numpy.array([40.7484, 41.0, numpy.nan])
+    expected_lons, expected_lats = transformer.transform(lons, lats)
+
+    out_lons, out_lats = transformer.transform(lons, lats, inplace=True)
+
+    numpy.testing.assert_array_equal(out_lons, expected_lons)
+    numpy.testing.assert_array_equal(out_lats, expected_lats)
+    numpy.testing.assert_array_equal(lons, [-73.9857, -73.98, -73.95])
+    assert out_lats is lats
+
+
 def test_4d_transform__inplace__array():
     transformer = Transformer.from_crs(7789, 8401)
     xarr = array("d", [3496737.2679])
