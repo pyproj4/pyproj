@@ -575,4 +575,4 @@ Latest
 1.7.3
 ~~~~~
  * python 2.5 support.
-- BUG: :meth:`pyproj.aoi.BBox.intersects` now returns ``True`` for point/line bounding boxes and 
+
