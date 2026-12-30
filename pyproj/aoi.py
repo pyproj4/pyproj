@@ -113,10 +113,10 @@ class BBox:
             True if this BBox intersects the other bbox.
         """
         return (
-            self.west < other.east
-            and other.west < self.east
-            and self.south < other.north
-            and other.south < self.north
+            self.west <= other.east
+            and other.west <= self.east
+            and self.south <= other.north
+            and other.south <= self.north
         )
 
     def contains(self, other: Union["BBox", AreaOfUse]) -> bool:
