@@ -3,9 +3,8 @@ Change Log
 
 Latest
 ------
-
 - BUG: :meth:`pyproj.aoi.BBox.intersects` now returns ``True`` for point/line bounding boxes and boxes that only touch at an edge or corner
-- BUG: Fix of :class:`pyproj._crs.Param` raising ``AttributeError``
+- BUG: Fix ``str()`` of :class:`pyproj._crs.Param` raising ``AttributeError``
 - BUG: Omit the grid mapping when the scale factor of a Lambert Conic Conformal (1SP) projection is not 1 (issue #1674)
 - DEP: Add ``shapely`` as an optional dependency (``pyproj[shapely]``) (issue #1470)
 - BUG: Download to the PROJ data directory with ``pyproj sync --system-directory`` (issue #1672)
@@ -575,4 +574,3 @@ Latest
 1.7.3
 ~~~~~
  * python 2.5 support.
-
