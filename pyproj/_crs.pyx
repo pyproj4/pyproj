@@ -49,6 +49,47 @@ def is_wkt(str proj_string not None):
     return proj_context_guess_wkt_dialect(NULL, b_proj_string) != PJ_GUESSED_NOT_WKT
 
 
+# PROJ defines PJ_GUESSED_WKT2_2018 as an alias of PJ_GUESSED_WKT2_2019.
+cdef dict _WKT_DIALECTS = {
+    PJ_GUESSED_WKT2_2019: WktVersion.WKT2_2019,
+    PJ_GUESSED_WKT2_2015: WktVersion.WKT2_2015,
+    PJ_GUESSED_WKT1_GDAL: WktVersion.WKT1_GDAL,
+    PJ_GUESSED_WKT1_ESRI: WktVersion.WKT1_ESRI,
+}
+
+
+def guess_wkt_version(str proj_string not None):
+    """
+    .. versionadded:: 3.9.0
+
+    Guess the version of the Well-Known Text format of the input string.
+
+    PROJ guesses from the keywords in the string and does not validate it.
+    Text that is valid in more than one version can be reported as a version
+    other than the one used to write it. Simplified WKT2 is reported as
+    WKT2_2015 or WKT2_2019.
+
+    The guess is meant for the text of a whole CRS. WKT1 text of a datum,
+    ellipsoid, prime meridian or projection on its own is reported as
+    WKT2_2015.
+
+    Parameters
+    ----------
+    proj_string: str
+        The projection string.
+
+    Returns
+    -------
+    Optional[pyproj.enums.WktVersion]:
+        The WKT version of the string or None if it is not WKT.
+    """
+    cdef bytes b_proj_string = cstrencode(proj_string)
+    cdef PJ_GUESSED_WKT_DIALECT dialect = proj_context_guess_wkt_dialect(
+        NULL, b_proj_string
+    )
+    return _WKT_DIALECTS.get(dialect)
+
+
 def is_proj(str proj_string not None):
     """
     .. versionadded:: 2.2.2
