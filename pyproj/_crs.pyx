@@ -2429,6 +2429,14 @@ cdef class _CRS(Base):
         return self._area_of_use
 
     @property
+    def celestial_body_name(self):
+        cdef const char* name = proj_get_celestial_body_name(
+            self.context, self.projobj
+        )
+        _clear_proj_error()
+        return cstrdecode(name)
+
+    @property
     def ellipsoid(self):
         """
         .. versionadded:: 2.2.0

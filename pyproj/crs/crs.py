@@ -1115,6 +1115,20 @@ class CRS:
         return self._crs.area_of_use
 
     @property
+    def celestial_body_name(self) -> str | None:
+        """
+        .. versionadded:: 3.8.1
+
+        Returns
+        -------
+        str or None:
+            The name reported by :cpp:func:`proj_get_celestial_body_name`,
+            or ``None`` if PROJ returns a null pointer. PROJ may report
+            ``"Non-Earth body"`` for an unidentified body.
+        """
+        return self._crs.celestial_body_name
+
+    @property
     def ellipsoid(self) -> Ellipsoid | None:
         """
         .. versionadded:: 2.2.0
