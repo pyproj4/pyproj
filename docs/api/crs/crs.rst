@@ -6,6 +6,17 @@ CRS
 CRS
 ----
 
+Use :attr:`pyproj.crs.CRS.celestial_body_name` to identify the celestial body
+associated with a CRS.
+
+.. code-block:: pycon
+
+    >>> from pyproj import CRS
+    >>> CRS.from_epsg(4326).celestial_body_name
+    'Earth'
+    >>> CRS.from_authority("IAU_2015", 49900).celestial_body_name
+    'Mars'
+
 .. autoclass:: pyproj.crs.CRS
     :members:
     :inherited-members:

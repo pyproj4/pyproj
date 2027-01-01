@@ -268,6 +268,8 @@ cdef extern from "proj.h" nogil:
                               const char **out_unit_auth_name,
                               const char **out_unit_code)
 
+    const char* proj_get_celestial_body_name(PJ_CONTEXT *ctx, const PJ *obj)
+
     PJ *proj_get_ellipsoid(PJ_CONTEXT *ctx, const PJ *obj)
     int proj_ellipsoid_get_parameters(PJ_CONTEXT *ctx,
                                       const PJ *ellipsoid,

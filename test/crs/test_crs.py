@@ -8,6 +8,7 @@ import pytest
 
 import pyproj
 from pyproj import CRS
+from pyproj._context import _get_proj_error
 from pyproj._crs import AuthorityMatchInfo
 from pyproj.crs import (
     CoordinateOperation,
@@ -552,6 +553,30 @@ def test_compound_crs():
              VERT_DATUM["unknown",2005],UNIT["metre",1.0,
              AUTHORITY["EPSG","9001"]],AXIS["Up",UP]]]"""
     assert CRS(wkt).to_wkt("WKT1_GDAL").startswith('COMPD_CS["unknown",GEOGCS["WGS 84"')
+
+
+@pytest.mark.parametrize(
+    "crs_input, expected",
+    [
+        ("EPSG:4326", "Earth"),
+        ("EPSG:3857", "Earth"),
+        ("IAU_2015:49900", "Mars"),
+        ("+proj=longlat +R=123456", "Non-Earth body"),
+    ],
+)
+def test_celestial_body_name(crs_input, expected):
+    crs = CRS(crs_input)
+    assert crs.celestial_body_name == expected
+    with pytest.raises(AttributeError):
+        crs.celestial_body_name = "Other"
+    assert crs.celestial_body_name == expected
+
+
+def test_celestial_body_name__vertical():
+    # PROJ can report a missing geodetic CRS while returning a name.
+    crs = CRS.from_epsg(3855)
+    assert crs.celestial_body_name == "Earth"
+    assert _get_proj_error() is None
 
 
 def test_ellipsoid():
